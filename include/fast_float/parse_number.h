@@ -379,7 +379,7 @@ parse_number_slow_path(UC const *first, UC const *last, T &value,
 template <typename T, typename UC>
 fastfloat_noinline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 from_chars_float_javascript(UC const *first, UC const *last, T &value,
-                            parse_options_t<UC> &options) noexcept {
+                            parse_options_t<UC> options) noexcept {
   if (chars_format_t(options.format & chars_format::skip_white_space)) {
     while ((first != last) && fast_float::is_space(*first)) {
       first++;
