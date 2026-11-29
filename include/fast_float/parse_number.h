@@ -25,10 +25,8 @@ from_chars_result_t<UC>
     FASTFLOAT_CONSTEXPR14 parse_infnan(UC const *first, UC const *last,
                                        T &value,
                                        const chars_format fmt) noexcept {
-  from_chars_result_t<UC> answer;
-  answer.ptr = first;
-  answer.ec = std::errc();        // be optimistic
   FASTFLOAT_ASSUME(first < last); // so dereference without checks
+  from_chars_result_t<UC> answer;
 
   bool const minusSign = (*first == UC('-'));
   // C++17 20.19.3.(7.1) explicitly forbids '+' sign here
@@ -38,26 +36,35 @@ from_chars_result_t<UC>
   }
 
   if fastfloat_likely (last - first >= 3) {
-    if (fastfloat_strncasecmp(first, str_const_nan<UC>(), 3)) {
+    if fastfloat_likely (fastfloat_strncasecmp(first, str_const_nan<UC>(), 3)) {
       answer.ptr = (first += 3);
       value = minusSign ? -std::numeric_limits<T>::quiet_NaN()
                         : std::numeric_limits<T>::quiet_NaN();
       // Check for possible nan(n-char-seq-opt), C++17 20.19.3.7,
       // C11 7.20.1.3.3. At least MSVC produces nan(ind) and nan(snan).
-      if (first != last && *first == UC('(')) {
+      if (first != last && *first == UC('(')) fastfloat_unlikely {
         for (auto const *ptr = first + 1; ptr != last; ++ptr) {
           if (*ptr == UC(')')) {
             answer.ptr = ptr + 1; // valid nan(n-char-seq-opt)
             break;
-          } else if (!((UC('a') <= *ptr && *ptr <= UC('z')) ||
-                       (UC('A') <= *ptr && *ptr <= UC('Z')) ||
-                       (UC('0') <= *ptr && *ptr <= UC('9')) || *ptr == UC('_')))
-            break; // forbidden char, not nan(n-char-seq-opt)
+          } else if fastfloat_unlikely (!((UC('a') <= *ptr &&
+                                           *ptr <= UC('z')) ||
+                                          (UC('A') <= *ptr &&
+                                           *ptr <= UC('Z')) ||
+                                          (UC('0') <= *ptr &&
+                                           *ptr <= UC('9')) ||
+                                          *ptr == UC('_'))) {
+            // forbidden char, not nan(n-char-seq-opt)
+            answer.ptr = first;
+            answer.ec = std::errc::invalid_argument;
+            return answer;
+          }
         }
       }
+      answer.ec = std::errc();
       return answer;
     }
-    if (fastfloat_strncasecmp(first, str_const_inf<UC>(), 3)) {
+    if fastfloat_likely (fastfloat_strncasecmp(first, str_const_inf<UC>(), 3)) {
       if ((last - first >= 8) &&
           fastfloat_strncasecmp(first + 3, str_const_inf<UC>() + 3, 5)) {
         answer.ptr = first + 8;
@@ -66,9 +73,11 @@ from_chars_result_t<UC>
       }
       value = minusSign ? -std::numeric_limits<T>::infinity()
                         : std::numeric_limits<T>::infinity();
+      answer.ec = std::errc();
       return answer;
     }
   }
+  answer.ptr = first;
   answer.ec = std::errc::invalid_argument;
   return answer;
 }
@@ -313,8 +322,9 @@ from_chars_advanced(parsed_number_string_t<UC> const &pns, T &value) noexcept {
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                                                      pns.negative,
 #endif
-                                                     value))
+                                                     value)) {
     return answer;
+  }
 
   adjusted_mantissa am =
       compute_float<binary_format<T>>(pns.exponent, pns.mantissa);
@@ -335,9 +345,8 @@ from_chars_advanced(parsed_number_string_t<UC> const &pns, T &value) noexcept {
 #endif
       am, value);
   // Test for over/underflow.
-  if fastfloat_unlikely ((pns.mantissa != 0 && am.mantissa == 0 &&
-                          am.power2 == 0) ||
-                         am.power2 == binary_format<T>::infinite_power()) {
+  if ((pns.mantissa != 0 && am.mantissa == 0 && am.power2 == 0) ||
+      am.power2 == binary_format<T>::infinite_power()) {
     answer.ec = std::errc::result_out_of_range;
   }
   return answer;

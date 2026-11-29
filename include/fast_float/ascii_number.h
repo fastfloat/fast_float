@@ -685,7 +685,7 @@ parse_number_string_impl(UC const *p, UC const *pend,
       }
     }
     // We have now parsed the sign of the exponent.
-    if fastfloat_unlikely (p == pend || !is_integer(*p)) {
+    if (p == pend || !is_integer(*p)) {
       if fastfloat_unlikely (!chars_format_t(options.format &
                                              chars_format::fixed)) {
         // The exponential part is invalid for scientific notation, so it must
@@ -700,7 +700,7 @@ parse_number_string_impl(UC const *p, UC const *pend,
       // Now let's parse the explicit exponent.
       while (p != pend && is_integer(*p)) {
         if fastfloat_likely (exp_number < am_bias_limit) {
-          // check for exponent overflow if we have big explicit exponent.
+          //   check for exponent overflow if we have big explicit exponent.
           auto const digit = static_cast<uint8_t>(*p - UC('0'));
           exp_number = 10 * exp_number + digit;
         }

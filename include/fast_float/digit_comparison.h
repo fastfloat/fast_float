@@ -469,19 +469,18 @@ negative_digit_comp(bigint &real_digits, adjusted_mantissa am,
   return am;
 }
 
-// parse the significant digits as a big integer to unambiguously round
-// the significant digits. here, we are trying to determine how to round
-// an extended float representation close to `b+h`, halfway between `b`
-// (the float rounded-down) and `b+u`, the next positive float. this
-// algorithm is always correct, and uses one of two approaches. when
-// the exponent is positive relative to the significant digits (such as
-// 1234), we create a big-integer representation, get the high 64-bits,
-// determine if any lower bits are truncated, and use that to direct
-// rounding. in case of a negative exponent relative to the significant
-// digits (such as 1.2345), we create a theoretical representation of
-// `b` as a big-integer type, scaled to the same binary exponent as
-// the actual digits. we then compare the big integer representations
-// of both, and use that to direct rounding.
+// parse the significant digits as a big integer to unambiguously round the
+// significant digits. here, we are trying to determine how to round an extended
+// float representation close to `b+h`, halfway between `b` (the float
+// rounded-down) and `b+u`, the next positive float. this algorithm is always
+// correct, and uses one of two approaches. when the exponent is positive
+// relative to the significant digits (such as 1234), we create a big-integer
+// representation, get the high 64-bits, determine if any lower bits are
+// truncated, and use that to direct rounding. in case of a negative exponent
+// relative to the significant digits (such as 1.2345), we create a theoretical
+// representation of `b` as a big-integer type, scaled to the same binary
+// exponent as the actual digits. we then compare the big integer
+// representations of both, and use that to direct rounding.
 template <typename T, typename UC>
 fastfloat_noinline FASTFLOAT_CONSTEXPR20 adjusted_mantissa digit_comp(
     parsed_number_string_t<UC> const &num, adjusted_mantissa am) noexcept {
