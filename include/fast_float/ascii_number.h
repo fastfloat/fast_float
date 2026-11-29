@@ -150,6 +150,18 @@ parse_8_digits(uint64_t val) noexcept {
   return static_cast<uint32_t>(val);
 }
 
+// Same as parse_8_digits(uint64_t), but each byte already holds the value of
+// its digit (0..9) instead of its ASCII code. Zero bytes act as leading zeros.
+fastfloat_inline FASTFLOAT_CONSTEXPR14 uint32_t
+parse_8_digit_values(uint64_t val) noexcept {
+  uint64_t const mask = 0x000000FF000000FF;
+  uint64_t const mul1 = 0x000F424000000064; // 100 + (1000000ULL << 32)
+  uint64_t const mul2 = 0x0000271000000001; // 1 + (10000ULL << 32)
+  val = (val * 10) + (val >> 8);            // val = (val * 2561) >> 8;
+  val = (((val & mask) * mul1) + (((val >> 16) & mask) * mul2)) >> 32;
+  return static_cast<uint32_t>(val);
+}
+
 // Call this if chars are definitely 8 digits.
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 uint32_t
@@ -976,20 +988,49 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   }
 
-  // Parse digits
   am_mant_t i = 0;
-  if (options.base == 10) {
-    loop_parse_if_digits(p, pend, i); // use SIMD if possible
-  } else
-    while (p != pend) {
-      auto const digit = ch_to_digit(*p);
-      if (digit >= options.base) {
-        break;
+  bool digits_done = false;
+  if FASTFLOAT_CONSTEXPR17 (std::is_same<UC, char>::value) {
+    if (options.base == 10 && (pend - p) >= 8) {
+      // Load eight bytes and mark the high bit of every byte that is not a
+      // digit. Borrows and carries only move upwards, so the bytes up to and
+      // including the first non-digit are marked correctly, and that is all
+      // the trailing-zero count looks at. With 0 to 7 digits, every digit
+      // count then takes the same instructions: no loop to mispredict.
+      // Prior work: simdjson (PR 3079) and jsonifier (str_to_i.hpp).
+      uint64_t const val = read_chars_to_unsigned<uint64_t>(p);
+      uint64_t const non_digits =
+          ((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
+          0x8080808080808080;
+      if (non_digits != 0) {
+        uint32_t const n = uint32_t(countr_zero_64(non_digits)) >> 3;
+        if (n != 0) {
+          // The digit bytes are 0..9 after the subtraction; shifting them to
+          // the top discards the other bytes and shifts in leading zeros.
+          i = parse_8_digit_values((val - 0x3030303030303030) << (64 - 8 * n));
+          p += n;
+        }
+        digits_done = true;
+      } else {
+        i = parse_8_digits(val);
+        p += 8;
       }
-      i = am_mant_t(options.base) * i +
-          digit; // might overflow, check this later
-      ++p;
     }
+  }
+  if (!digits_done) {
+    if (options.base == 10) {
+      loop_parse_if_digits(p, pend, i); // use SIMD if possible
+    } else
+      while (p != pend) {
+        auto const digit = ch_to_digit(*p);
+        if (digit >= options.base) {
+          break;
+        }
+        i = am_mant_t(options.base) * i +
+            digit; // might overflow, check this later
+        ++p;
+      }
+  }
 
   auto const digit_count = static_cast<am_digits>(p - start_digits);
 

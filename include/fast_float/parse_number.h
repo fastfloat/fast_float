@@ -547,7 +547,7 @@ from_chars_float_advanced(UC const *first, UC const *last, T &value,
 }
 
 template <typename T, typename UC, typename>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 from_chars(UC const *first, UC const *last, T &value, int const base) noexcept {
   static_assert(is_supported_integer_type<T>::value,
                 "only integer types are supported");
@@ -672,7 +672,7 @@ FASTFLOAT_CONSTEXPR20
 }
 
 template <typename T, typename UC>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 from_chars_int_advanced(UC const *first, UC const *last, T &value,
                         parse_options_t<UC> const &options) noexcept {
   static_assert(is_supported_integer_type<T>::value,
