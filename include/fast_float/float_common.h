@@ -585,7 +585,7 @@ countr_zero_64(uint64_t input_num) {
                   : 32 + countr_zero_32(uint32_t(input_num >> 32));
 #endif
 #else
-  return __builtin_ctzll(input_num);
+  return static_cast<limb_t>(__builtin_ctzll(input_num));
 #endif
 }
 

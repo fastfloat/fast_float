@@ -70,7 +70,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20 T
 read_chars_to_unsigned(UC const *chars) noexcept {
   if (is_constant_evaluated() || !std::is_same<UC, char>::value) {
     T val = 0;
-    for (uint_fast8_t i = 0; i != sizeof(T); ++i) {
+    for (limb_t i = 0; i != sizeof(T); ++i) {
       val |= T(uint8_t(*chars)) << (i * 8);
       ++chars;
     }
