@@ -401,15 +401,16 @@ struct is_supported_char_type
 };
 
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-// Compares two ASCII strings in a case insensitive manner. The expected
-// string is lowercase ASCII, so OR-ing 0x20 into each actual character maps
-// 'A'..'Z' onto 'a'..'z' and leaves everything else mismatched. The lengths
-// used are tiny constants (3 and 5), so the compiler unrolls this loop; keep
-// it small so that the (rarely executed) inf/nan path does not bloat the hot
-// parser it is inlined into.
+// Compares two ASCII strings in a case insensitive manner. The expected string
+// is lowercase ASCII, so OR-ing 0x20 into each actual character maps 'A'..'Z'
+// onto 'a'..'z' and leaves everything else mismatched. The lengths used are
+// tiny constants (3 and 5), so the compiler unrolls this loop; keep it small so
+// that the (rarely executed) inf/nan path does not bloat the hot parser it is
+// inlined into.
 template <typename UC>
 inline FASTFLOAT_CONSTEXPR14 bool
-fastfloat_strncasecmp(UC const *actual_mixedcase, UC const *expected_lowercase,
+fastfloat_strncasecmp(UC const *actual_mixedcase,
+                      UC const *const expected_lowercase,
                       uint_fast8_t const length) noexcept {
   for (uint_fast8_t i = 0; i != length; ++i) {
     if ((actual_mixedcase[i] | 32) != expected_lowercase[i]) {

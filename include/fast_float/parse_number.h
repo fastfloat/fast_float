@@ -22,63 +22,51 @@ namespace detail {
  **/
 template <typename T, typename UC>
 fastfloat_noinline from_chars_result_t<UC>
-    FASTFLOAT_CONSTEXPR14 parse_infnan(UC const *const first,
-                                       UC const *const last, T &value,
+    FASTFLOAT_CONSTEXPR14 parse_infnan(UC const *first, UC const *const last,
+                                       T &value,
                                        const chars_format fmt) noexcept {
   FASTFLOAT_ASSUME(first < last); // so dereference without checks
   from_chars_result_t<UC> answer;
-
-  UC const *ptr = first;
-
-  bool const minusSign = (*ptr == UC('-'));
+  answer.ptr = first;
+  answer.ec = std::errc(); // be optimistic
+  bool const minusSign = (*first == UC('-'));
   // C++17 20.19.3.(7.1) explicitly forbids '+' sign here
   if (minusSign || ((chars_format_t(fmt & chars_format::allow_leading_plus)) &&
-                    (*ptr == UC('+')))) {
-    ++ptr;
+                    (*first == UC('+')))) {
+    ++first;
   }
-
-  if fastfloat_likely (last - ptr >= 3) {
-    if fastfloat_likely (fastfloat_strncasecmp(ptr, str_const_nan<UC>(), 3)) {
-      answer.ptr = (ptr += 3);
+  if fastfloat_likely (last - first >= 3) {
+    if fastfloat_likely (fastfloat_strncasecmp(first, str_const_nan<UC>(), 3)) {
+      answer.ptr = (first += 3);
       value = minusSign ? -std::numeric_limits<T>::quiet_NaN()
                         : std::numeric_limits<T>::quiet_NaN();
       // Check for possible nan(n-char-seq-opt), C++17 20.19.3.7,
       // C11 7.20.1.3.3. At least MSVC produces nan(ind) and nan(snan).
-      if fastfloat_unlikely (ptr != last && *ptr == UC('(')) {
-        for (++ptr; ptr != last; ++ptr) {
+      if fastfloat_unlikely (first != last && *first == UC('(')) {
+        for (UC const *ptr = first + 1; ptr != last; ++ptr) {
           if (*ptr == UC(')')) {
-            answer.ptr = ++ptr; // valid nan(n-char-seq-opt)
-            answer.ec = std::errc();
-            return answer;
-          } else if fastfloat_unlikely (!((UC('a') <= *ptr &&
-                                           *ptr <= UC('z')) ||
-                                          (UC('A') <= *ptr &&
-                                           *ptr <= UC('Z')) ||
-                                          (UC('0') <= *ptr &&
-                                           *ptr <= UC('9')) ||
-                                          *ptr == UC('_'))) {
-            // forbidden char, not nan(n-char-seq-opt)
+            answer.ptr = ptr + 1; // update to valid nan(n-char-seq-opt)
             break;
-          }
+          } else if (!((UC('a') <= *ptr && *ptr <= UC('z')) ||
+                       (UC('A') <= *ptr && *ptr <= UC('Z')) ||
+                       (UC('0') <= *ptr && *ptr <= UC('9')) || *ptr == UC('_')))
+            break; // forbidden char -> simple nan, do not update
         }
       }
+      return answer;
     }
-    if fastfloat_likely (fastfloat_strncasecmp(ptr, str_const_inf<UC>(), 3)) {
-      if ((last - ptr >= 8) &&
-          fastfloat_strncasecmp(ptr + 3, str_const_inf<UC>() + 3, 5)) {
-        answer.ptr = ptr + 8;
+    if fastfloat_likely (fastfloat_strncasecmp(first, str_const_inf<UC>(), 3)) {
+      if ((last - first >= 8) &&
+          fastfloat_strncasecmp(first + 3, str_const_inf<UC>() + 3, 5)) {
+        answer.ptr = first + 8;
       } else {
-        answer.ptr = ptr + 3;
+        answer.ptr = first + 3;
       }
       value = minusSign ? -std::numeric_limits<T>::infinity()
                         : std::numeric_limits<T>::infinity();
-
-      answer.ec = std::errc();
       return answer;
     }
   }
-
-  answer.ptr = first;
   answer.ec = std::errc::invalid_argument;
   return answer;
 }
