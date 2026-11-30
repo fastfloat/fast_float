@@ -14,8 +14,15 @@
 // If no characters match the pattern, value must be left unmodified
 // (see https://github.com/fastfloat/fast_float/issues/424).
 template <typename T> bool check_invalid_input_preserves_value() {
-  std::vector<std::string_view> const invalid_inputs{"x",  "",   "-",  ".",
-                                                     "e1", "-x", "na", "+"};
+  std::vector<std::string_view> const invalid_inputs{"x",
+                                                     "",
+                                                     "-",
+                                                     ".",
+                                                     "e1",
+                                                     "-x",
+                                                     "na",
+                                                     "in"
+                                                     "+"};
   for (auto const &f : invalid_inputs) {
     T result = T(42);
     auto answer = fast_float::from_chars(f.data(), f.data() + f.size(), result);
@@ -37,8 +44,8 @@ template <typename T> bool check_invalid_input_preserves_value() {
       too_large.data(), too_large.data() + too_large.size(), result);
   if (answer.ec != std::errc::result_out_of_range ||
       result != std::numeric_limits<T>::infinity()) {
-    std::cerr << "Expected infinity and result_out_of_range for \"1e999\""
-              << std::endl;
+    std::cerr << "Expected infinity and result_out_of_range for \"" << too_large
+              << "\"" << std::endl;
     return false;
   }
   return true;
