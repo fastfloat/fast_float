@@ -16,7 +16,7 @@
 
 ### 🚀 Performance and Code Size Improvements
 
-* Optimized parsing logic for use as an **internal lightweight parser** (for example, inside other libraries or in compilers).
+* Optimized parsing logic for use as an **internal lightweight parser** (for example, inside other libraries or in compilers, or other big programs).
 * Reduced binary size by conditionally excluding unneeded parsing features.
 * Improved the `parsed_number_string_t` layout and increased `constexpr`/`consteval` propagation to enable compile-time optimizations.
 * Reduced register and cache pressure and reduce branching especially in parsing hot paths.
@@ -52,7 +52,7 @@ Introduced new optional macros to minimize overhead when certain parsing feature
   Automatically uses reworking SSE parsing algorithms to improve performance on x86 machines. And hardware level also can be set manually by user.
 
 * **`FASTFLOAT_USE_SIMD`**
-  Can be set to 0 for completely disable manually optimized SIMD paths and use compiler + linker to give the best possible result automatically
+  Can be set to 0 for completely disable manually optimized SIMD paths and use compiler + linker (LTO) to give the best possible result automatically.
 
 ---
 
@@ -109,9 +109,7 @@ since C++17, and if you want maximum performance, use the latest compiler with t
 int main() {
   std::string_view input = "23.14069263277926900572";
   double result;
-  auto answer = fast_float::from_chars(input.data(), input.data() + input.size(), result);
-  if ((answer.ec != std::errc()) || ((result != 23.14069263277927 /*properly rounded value */)))
-  {
+  if (!fast_float::from_chars(input.data(), input.data() + input.size(), result) || (result != 23.14069263277927 /*properly rounded value */)) {
     fmt::print(stderr, "parsing failure!\n    the number {}.", result);
     return 1;
   }
