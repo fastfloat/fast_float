@@ -47,8 +47,9 @@ fastfloat_noinline from_chars_result_t<UC>
       if fastfloat_unlikely (ptr != last && *ptr == UC('(')) {
         for (++ptr; ptr != last; ++ptr) {
           if (*ptr == UC(')')) {
-            answer.ptr = ptr + 1; // valid nan(n-char-seq-opt)
-            break;
+            answer.ptr = ++ptr; // valid nan(n-char-seq-opt)
+            answer.ec = std::errc();
+            return answer;
           } else if fastfloat_unlikely (!((UC('a') <= *ptr &&
                                            *ptr <= UC('z')) ||
                                           (UC('A') <= *ptr &&
@@ -57,17 +58,11 @@ fastfloat_noinline from_chars_result_t<UC>
                                            *ptr <= UC('9')) ||
                                           *ptr == UC('_'))) {
             // forbidden char, not nan(n-char-seq-opt)
-            answer.ptr = first;
-            answer.ec = std::errc::invalid_argument;
-            return answer;
+            break;
           }
         }
       }
-
-      answer.ec = std::errc();
-      return answer;
-    }
-    if fastfloat_likely (fastfloat_strncasecmp(ptr, str_const_inf<UC>(), 3)) {
+    } else if (fastfloat_strncasecmp(ptr, str_const_inf<UC>(), 3)) {
       if ((last - ptr >= 8) &&
           fastfloat_strncasecmp(ptr + 3, str_const_inf<UC>() + 3, 5)) {
         answer.ptr = ptr + 8;
