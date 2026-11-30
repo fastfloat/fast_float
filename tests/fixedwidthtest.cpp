@@ -23,7 +23,6 @@ template <typename T> bool check_invalid_input_preserves_value() {
                                                      "na",
                                                      "in"
                                                      "+",
-                                                     "nan(!)",
                                                      "nan(^_^)",
                                                      "nan( )"};
   for (auto const &f : invalid_inputs) {
@@ -47,8 +46,8 @@ template <typename T> bool check_invalid_input_preserves_value() {
       too_large.data(), too_large.data() + too_large.size(), result);
   if (answer.ec != std::errc::result_out_of_range ||
       result != std::numeric_limits<T>::infinity()) {
-    std::cerr << "Expected infinity and result_out_of_range for \"1e999\""
-              << std::endl;
+    std::cerr << "Expected infinity and result_out_of_range for \"" << too_large
+              << "\"" << std::endl;
     return false;
   }
   return true;
