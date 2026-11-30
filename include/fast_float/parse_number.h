@@ -28,7 +28,7 @@ fastfloat_noinline from_chars_result_t<UC>
   FASTFLOAT_ASSUME(first < last); // so dereference without checks
   from_chars_result_t<UC> answer;
 
-  auto *ptr = first;
+  UC const *ptr = first;
 
   bool const minusSign = (*ptr == UC('-'));
   // C++17 20.19.3.(7.1) explicitly forbids '+' sign here

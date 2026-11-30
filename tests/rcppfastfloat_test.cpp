@@ -65,7 +65,7 @@ bool eddelbuettel() {
             fast_float::chars_format::allow_leading_plus |
             fast_float::chars_format::skip_white_space);
     if (answer.ec != std::errc()) {
-      std::cout << "could not parse" << std::endl;
+      std::cout << "could not parse:" << input << std::endl;
       if (expected_success) {
         return false;
       }
@@ -83,21 +83,21 @@ bool eddelbuettel() {
       }
     }
     if (non_space_trailing_content) {
-      std::cout << "found trailing content " << std::endl;
+      std::cout << "found trailing content: " << input << std::endl;
       if (!expected_success) {
         continue;
       } else {
         return false;
       }
     }
-    std::cout << "parsed " << result << std::endl;
+    std::cout << "parsed " << result << " from: " << input std::endl;
     if (!expected_success) {
       return false;
     }
     if (result != expected_result &&
         !(std::isnan(result) && std::isnan(expected_result))) {
       std::cout << "results do not match. Expected " << expected_result
-                << std::endl;
+                << " for: " << input << std::endl;
       return false;
     }
   }
