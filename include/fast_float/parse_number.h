@@ -62,7 +62,8 @@ fastfloat_noinline from_chars_result_t<UC>
           }
         }
       }
-    } else if (fastfloat_strncasecmp(ptr, str_const_inf<UC>(), 3)) {
+    }
+    if fastfloat_likely (fastfloat_strncasecmp(ptr, str_const_inf<UC>(), 3)) {
       if ((last - ptr >= 8) &&
           fastfloat_strncasecmp(ptr + 3, str_const_inf<UC>() + 3, 5)) {
         answer.ptr = ptr + 8;
