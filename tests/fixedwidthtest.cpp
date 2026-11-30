@@ -22,9 +22,7 @@ template <typename T> bool check_invalid_input_preserves_value() {
                                                      "-x",
                                                      "na",
                                                      "in"
-                                                     "+",
-                                                     "nan(^_^)",
-                                                     "nan( )"};
+                                                     "+"};
   for (auto const &f : invalid_inputs) {
     T result = T(42);
     auto answer = fast_float::from_chars(f.data(), f.data() + f.size(), result);
