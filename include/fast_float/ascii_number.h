@@ -489,9 +489,6 @@ template <typename UC> struct parsed_number_string_t {
   FASTFLOAT_NO_UNIQUE_ADDRESS UC const *lastmatch;
   FASTFLOAT_NO_UNIQUE_ADDRESS am_pow_t exponent;
 
-  // The field order matters: placing 'error' next to the booleans avoids
-  // padding, keeping the struct at 64 bytes on 64-bit systems instead of 72.
-  // See https://github.com/fastfloat/fast_float/issues/418
   FASTFLOAT_NO_UNIQUE_ADDRESS parse_error error;
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   FASTFLOAT_NO_UNIQUE_ADDRESS bool negative;
@@ -499,8 +496,8 @@ template <typename UC> struct parsed_number_string_t {
   FASTFLOAT_NO_UNIQUE_ADDRESS bool invalid;
   FASTFLOAT_NO_UNIQUE_ADDRESS bool too_many_digits;
 
-  // contains the range of the significant digits, fully optional, only matters
-  // if it's length > 0
+  // contains the range of the significant digits, fully optional,
+  // only matters if it's length > 0
   FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> integer;
   FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> fraction;
 };

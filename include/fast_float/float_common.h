@@ -44,11 +44,13 @@ typedef uint_fast16_t am_digits;
 // The number of bits in the limb.
 typedef uint_fast8_t limb_t;
 
-// Size of bits in the mantissa and path and rounding shifts
+// Size of bits in the mantissa and path and rounding shifts.
 typedef int_fast8_t am_bits_t;
 
-// 16 bit signed integer is used for power to cover all exponents up to double.
+// 16 bit signed integer is used for power to cover all possible exponents
+// up to 128 bit IEEE float and only 256 bit format requires 19 bits.
 typedef int_fast16_t am_pow_t;
+
 // Power bias is signed for handling a denormal float or an invalid mantissa.
 // Bias so we can get the real exponent with an invalid adjusted_mantissa.
 constexpr static am_pow_t invalid_am_bias =
