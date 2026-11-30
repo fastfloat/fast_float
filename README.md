@@ -99,7 +99,7 @@ also improves performance a bit and reduces code size. In the high-performance e
 supports all C++ standards since C++11. I also recommend using `string_view` everywhere if it's possible; it's available
 since C++17, and if you want maximum performance, use the latest compiler with the latest C++ with maximum optimization (I use C++23 and some from C++26):
 ```
--O3 -DNDEBUG + LTO
+-std=c++23 -O3 -DNDEBUG + LTO
 ```
 ```C++
 #define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
