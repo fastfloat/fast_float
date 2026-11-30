@@ -102,11 +102,11 @@ template <typename B> fastfloat_inline __m128i load_16_bytes(const B *bytes) {
   FASTFLOAT_SIMD_RESTORE_WARNINGS
 }
 
-fastfloat_inline uint64_t read(__m128i const data) {
+fastfloat_inline am_mant_t read(__m128i const data) {
 #ifdef FASTFLOAT_64BIT
   return static_cast<uint64_t>(_mm_cvtsi128_si64(data));
 #else
-  uint64_t value;
+  am_mant_t value FASTFLOAT_INDETERMINATE;
   // Visual Studio + older versions of GCC don't support _mm_storeu_si64
   _mm_storel_epi64(reinterpret_cast<__m128i *>(&value), data);
   return value;
@@ -232,7 +232,7 @@ fastfloat_inline __m128i parse_4x4_digits(__m128i data) noexcept {
 #endif
 
 // credit @hedgehoginthecpp
-fastfloat_inline uint64_t convert_4x4_to_16_digits(__m128i data) noexcept {
+fastfloat_inline am_mant_t convert_4x4_to_16_digits(__m128i data) noexcept {
   // 4. convert to 16-digit number
 
   // Four 32-bit values (0..9999) -> four 16-bit values.
@@ -249,7 +249,7 @@ fastfloat_inline uint64_t convert_4x4_to_16_digits(__m128i data) noexcept {
 
   const auto b = static_cast<uint32_t>(_mm_extract_epi32(pairs, 1));
 
-  return static_cast<uint64_t>(a) * 100000000ULL + b;
+  return static_cast<am_mant_t>(a) * 100000000ULL + b;
 #else
   // Rearrange [a, b, 0, 0] into [a, 0, b, a].
   const __m128i ab0b = _mm_shuffle_epi32(pairs, _MM_SHUFFLE(0, 1, 2, 0));
@@ -272,7 +272,7 @@ fastfloat_inline uint64_t convert_4x4_to_16_digits(__m128i data) noexcept {
 // credit @hedgehoginthecpp
 // Call this if chars might not be 16 digits.
 fastfloat_inline bool parse_if_16_digits(char const *chars,
-                                         uint64_t &value) noexcept {
+                                         am_mant_t &value) noexcept {
   const __m128i data = load_16_bytes(chars);
 
   // PCMPxSTRI range comparison: first operand: ['0','9'], second operand: 16
@@ -438,7 +438,7 @@ loop_parse_if_digits(UC const *&p, UC const *const pend, uint64_t &i) noexcept {
 
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(char const *&p, char const *const pend,
-                     uint64_t &i) noexcept {
+                     am_mant_t &i) noexcept {
 #if FASTFLOAT_USE_SIMD && FASTFLOAT_X86_SIMD >= 42
   if (!is_constant_evaluated()) {
     // SSE4.2 handles 16 bytes at once.
