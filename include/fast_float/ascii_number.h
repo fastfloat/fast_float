@@ -89,28 +89,49 @@ read_chars_to_unsigned(UC const *chars) noexcept {
 
 #if FASTFLOAT_X86_SIMD
 
-fastfloat_inline uint64_t simd_read8(__m128i const data) {
-  // _mm_packus_epi16 is SSE2, converts 8×u16 → 8×u8
-  __m128i const packed = _mm_packus_epi16(data, data);
+// Load 16 bytes unaligned to SSE register.
+template <typename B> fastfloat_inline __m128i load_16_bytes(const B *bytes) {
+  // 16 bytes with unaligned SIMD instruction -> all fine.
+  FASTFLOAT_SIMD_DISABLE_WARNINGS
+  return
+#if FASTFLOAT_X86_SIMD >= 30
+      _mm_lddqu_si128(reinterpret_cast<const __m128i *>(bytes));
+#else
+      _mm_loadu_si128(reinterpret_cast<const __m128i *>(bytes));
+#endif
+  FASTFLOAT_SIMD_RESTORE_WARNINGS
+}
 
+fastfloat_inline uint64_t read(__m128i const data) {
 #ifdef FASTFLOAT_64BIT
-  return static_cast<uint64_t>(_mm_cvtsi128_si64(packed));
+  return static_cast<uint64_t>(_mm_cvtsi128_si64(data));
 #else
   uint64_t value;
   // Visual Studio + older versions of GCC don't support _mm_storeu_si64
-  _mm_storel_epi64(reinterpret_cast<__m128i *>(&value), packed);
+  _mm_storel_epi64(reinterpret_cast<__m128i *>(&value), data);
   return value;
 #endif
 }
 
+fastfloat_inline uint64_t simd_read8(__m128i const data) {
+  // _mm_packus_epi16 is SSE2, converts 8×u16 → 8×u8
+  return read(_mm_packus_epi16(data, data));
+}
+
 fastfloat_inline uint64_t simd_read8(char16_t const *chars) {
-  FASTFLOAT_SIMD_DISABLE_WARNINGS
-  // unaligned SIMD instruction -> all fine.
-  return simd_read8(_mm_loadu_si128(reinterpret_cast<__m128i const *>(chars)));
-  FASTFLOAT_SIMD_RESTORE_WARNINGS
+  return simd_read8(load_16_bytes(chars));
 }
 
 #elif FASTFLOAT_ARM_NEON
+
+// Load 16 bytes unaligned to NEON register.
+template <typename B>
+fastfloat_inline uint16x8_t load_16_bytes(const B *bytes) {
+  // 16 bytes with unaligned SIMD instruction -> all fine.
+  FASTFLOAT_SIMD_DISABLE_WARNINGS
+  return vld1q_u16(reinterpret_cast<uint16_t const *>(bytes));
+  FASTFLOAT_SIMD_RESTORE_WARNINGS
+}
 
 fastfloat_inline uint64_t simd_read8(uint16x8_t const &data) {
   uint8x8_t utf8_packed = vmovn_u16(data);
@@ -118,9 +139,7 @@ fastfloat_inline uint64_t simd_read8(uint16x8_t const &data) {
 }
 
 fastfloat_inline uint64_t simd_read8(char16_t const *chars) {
-  FASTFLOAT_SIMD_DISABLE_WARNINGS
-  return simd_read8(vld1q_u16(reinterpret_cast<uint16_t const *>(chars)));
-  FASTFLOAT_SIMD_RESTORE_WARNINGS
+  return simd_read8(load_16_bytes(chars));
 }
 
 #endif // FASTFLOAT_X86_SIMD
@@ -215,70 +234,78 @@ fastfloat_inline __m128i parse_4x4_digits(__m128i data) noexcept {
 // credit @hedgehoginthecpp
 fastfloat_inline uint64_t convert_4x4_to_16_digits(__m128i data) noexcept {
   // 4. convert to 16-digit number
-  // v[0] * 10^12 + v[1] * 10^8 + v[2] * 10^4 + v[3]
-  const uint64_t lo = static_cast<uint32_t>(_mm_cvtsi128_si32(data));
-  const uint64_t hi =
-      static_cast<uint32_t>(_mm_cvtsi128_si32(_mm_srli_si128(data, 4)));
-  const uint64_t a = lo * 10000ULL + hi;
-  const uint64_t lo2 =
-      static_cast<uint32_t>(_mm_cvtsi128_si32(_mm_srli_si128(data, 8)));
-  const uint64_t hi2 =
-      static_cast<uint32_t>(_mm_cvtsi128_si32(_mm_srli_si128(data, 12)));
-  const uint64_t b = lo2 * 10000ULL + hi2;
-  return a * 100000000ULL + b;
+
+  // Four 32-bit values (0..9999) -> four 16-bit values.
+  const __m128i packed = _mm_packs_epi32(data, data);
+
+  // Combine:
+  // a = v[0] * 10000 + v[1]
+  // b = v[2] * 10000 + v[3]
+  const __m128i pairs =
+      _mm_madd_epi16(packed, _mm_setr_epi16(10000, 1, 10000, 1, 0, 0, 0, 0));
+
+#if FASTFLOAT_X86_SIMD >= 41
+  const auto a = static_cast<uint32_t>(_mm_cvtsi128_si32(pairs));
+
+  const auto b = static_cast<uint32_t>(_mm_extract_epi32(pairs, 1));
+
+  return static_cast<uint64_t>(a) * 100000000ULL + b;
+#else
+  // Rearrange [a, b, 0, 0] into [a, 0, b, a].
+  const __m128i ab0b = _mm_shuffle_epi32(pairs, _MM_SHUFFLE(0, 1, 2, 0));
+
+  // Calculate:
+  //   a * 100000000
+  //   b * 1
+  const __m128i products =
+      _mm_mul_epu32(ab0b, _mm_setr_epi32(100000000, 0, 1, 0));
+
+  // Swap the two 64-bit lanes and add them.
+  const __m128i result = _mm_add_epi64(
+      products, _mm_shuffle_epi32(products, _MM_SHUFFLE(1, 0, 3, 2)));
+
+  return read(result);
+#endif
 }
 
 #if FASTFLOAT_X86_SIMD >= 42
 // credit @hedgehoginthecpp
+// Call this if chars might not be 16 digits.
 fastfloat_inline bool parse_if_16_digits(char const *chars,
                                          uint64_t &value) noexcept {
-  FASTFLOAT_SIMD_DISABLE_WARNINGS
-  const __m128i data =
-      _mm_loadu_si128(reinterpret_cast<__m128i const *>(chars));
-  FASTFLOAT_SIMD_RESTORE_WARNINGS
-  /*
-   * PCMPxSTRI range comparison.
-   *
-   * First operand:
-   *
-   *   ['0','9']
-   *
-   * Second operand:
-   *
-   *   16 input bytes
-   *
-   * Negative polarity asks for the first byte which is
-   * NOT inside the digit range.
-   */
+  const __m128i data = load_16_bytes(chars);
+
+  // PCMPxSTRI range comparison: first operand: ['0','9'], second operand: 16
+  // input bytes. Negative polarity asks for the first byte which is NOT inside
+  // the digit range.
   const __m128i ranges =
       _mm_setr_epi8('0', '9', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-  const auto numbers =
-      _mm_cmpestri(ranges, 2, data, 16,
+  if (_mm_cmpestri(ranges, 2, data, 16,
                    _SIDD_UBYTE_OPS | _SIDD_CMP_RANGES |
-                       _SIDD_NEGATIVE_POLARITY | _SIDD_LEAST_SIGNIFICANT);
+                       _SIDD_NEGATIVE_POLARITY | _SIDD_LEAST_SIGNIFICANT) ==
+      16) {
 
-  if (numbers != 16)
-    return false;
+    value = value * 10000000000000000ULL +
+            convert_4x4_to_16_digits(parse_4x4_digits(data));
+    return true;
+  }
 
-  value = value * 10000000000000000ULL +
-          convert_4x4_to_16_digits(parse_4x4_digits(data));
-
-  return true;
+  return false;
 }
 #endif
 
 #if FASTFLOAT_X86_SIMD >= 31
 // credit @hedgehoginthecpp
 fastfloat_inline uint64_t parse_16_digits(char const *p) noexcept {
-  const __m128i data = _mm_loadu_si128(reinterpret_cast<const __m128i *>(p));
-  return convert_4x4_to_16_digits(parse_4x4_digits(data));
+  return convert_4x4_to_16_digits(parse_4x4_digits(load_16_bytes(p)));
 }
 #endif
 
 // credit @hedgehoginthecpp
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 parse_digits_until_19(char const *&p, char const *pend, am_mant_t &mantissa) {
+  FASTFLOAT_ASSUME(mantissa < 100);
 #if FASTFLOAT_X86_SIMD >= 31
   if (!is_constant_evaluated()) {
     // If mantissa < 10^2, a 16-digit block is guaranteed < 10^18 - 1.
@@ -301,6 +328,7 @@ parse_digits_until_19(char const *&p, char const *pend, am_mant_t &mantissa) {
     mantissa = mantissa * 10000 + parse_4_digits(value);
     p += 4;
   }
+  FASTFLOAT_ASSUME(mantissa < am_mant_t(1e18 - 1));
   // If mantissa < 10^19, we should parse digits one by one.
   while (p != pend && mantissa < minimal_nineteen_digit_integer) {
     mantissa = mantissa * 10 + static_cast<uint8_t>(*p - '0');
@@ -336,14 +364,9 @@ simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
   if (is_constant_evaluated()) {
     return false;
   }
+#if FASTFLOAT_USE_SIMD
+  auto const data = load_16_bytes(chars);
 #if FASTFLOAT_X86_SIMD
-  FASTFLOAT_SIMD_DISABLE_WARNINGS
-  // Load 8 UTF-16 characters (16 bytes)
-  // unaligned SIMD instruction -> all fine.
-  __m128i const data =
-      _mm_loadu_si128(reinterpret_cast<__m128i const *>(chars));
-  FASTFLOAT_SIMD_RESTORE_WARNINGS
-
   // Branchless "are all digits?" trick from Lemire:
   // (x - '0') <= 9  <=> (x + 32720) <= 32729
   // encoded as signed comparison: (x + 32720) > -32759 ? not digit : digit
@@ -357,10 +380,6 @@ simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
     return true;
   }
 #elif FASTFLOAT_ARM_NEON
-  FASTFLOAT_SIMD_DISABLE_WARNINGS
-  uint16x8_t const data = vld1q_u16(reinterpret_cast<uint16_t const *>(chars));
-  FASTFLOAT_SIMD_RESTORE_WARNINGS
-
   // (x - '0') <= 9
   // http://0x80.pl/articles/simd-parsing-int-sequences.html
   uint16x8_t const t0 = vsubq_u16(data, vmovq_n_u16('0'));
@@ -373,6 +392,7 @@ simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
 #else
   (void)chars;
   (void)i;
+#endif
 #endif
   return false;
 }
