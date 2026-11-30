@@ -90,7 +90,7 @@ bool eddelbuettel() {
         return false;
       }
     }
-    std::cout << "parsed " << result << " from: " << input std::endl;
+    std::cout << "parsed " << result << " from: " << input << std::endl;
     if (!expected_success) {
       return false;
     }
