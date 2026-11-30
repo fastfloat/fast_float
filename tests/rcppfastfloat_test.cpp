@@ -39,6 +39,7 @@ bool eddelbuettel() {
       {"NaN", true, std::numeric_limits<double>::quiet_NaN()},
       {"", false, 0.0},
       {"-Inf", true, -std::numeric_limits<double>::infinity()},
+      {"nAn(AHTunG)", true, std::numeric_limits<double>::quiet_NaN()},
       {"+2.2", true, 2.2},
       {"1d+4", false, 0.0},
       {"1d-1", false, 0.0},
