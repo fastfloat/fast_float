@@ -95,7 +95,7 @@ in all supported formats with macros `FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NA
 and improve performance. You also can use macros `FASTFLOAT_ISNOT_CHECKED_BOUNDS` if your code already checks bounds;
 it's very likely because all parsers need to check the first character by itself before parsing. Additionally, you can use
 macros `FASTFLOAT_ROUNDS_TO_NEAREST` if you only need `FE_TONEAREST` rounding mode in the parsing; this option
-also improves performance a bit and reduces code size. In the high-performance example, I also use the [fmt library](https://github.com/fmtlib/fmt), which also
+also improves performance a bit and reduces code size. In the high-performance example, I also use the [fmtlib](https://github.com/fmtlib/fmt) and [Zmij](https://github.com/vitaut/zmij)(now it's a part of fmtlib), which also
 supports all C++ standards since C++11. I also recommend using `string_view` everywhere if it's possible; it's available
 since C++17, and if you want maximum performance, use the latest compiler with the latest C++ with maximum optimization (I use C++23 and some from C++26):
 ```
