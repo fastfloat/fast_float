@@ -18,8 +18,11 @@
 
 * Optimized parsing logic for use as an **internal lightweight parser** (for example, inside other libraries or in compilers, or other big programs).
 * Reduced binary size by conditionally excluding unneeded parsing features.
-* Improved the `parsed_number_string_t` layout and increased `constexpr`/`consteval` propagation to enable compile-time optimizations.
-* Reduced register and cache pressure and reduce branching especially in parsing hot paths.
+* Improved the `parsed_number_string_t` (40 bytes on 32 bit system and 56 bytes on 64 bit system) layout and many other too.
+* increased `constexpr`/`consteval` propagation to enable compile-time optimizations.
+* Much more `likely` / `unlikely` especially in hot paths.
+* Significantly reduced register and cache pressure.
+* Reduce branching especially in parsing hot paths.
 * Improved performance in both 64-bit and 32-bit builds for all supported types.
 * Added more optimized x86 specific code that uses up to SSE4.2 instructions in algorithms and significantly improve speed parsing especially for numbers with many digits.
 
@@ -40,7 +43,7 @@ Introduced new optional macros to minimize overhead when certain parsing feature
   This option is very usefull if you use library as **internal lightweight parser** — this reduces branching and improves performance.
 
 * **`FASTFLOAT_ASSUME`**
-  Provides a portable abstraction for the compiler’s `[[assume]]` intrinsic.
+  Provides a portable abstraction for the compiler’s `[[assume]]` analogue intrinsic.
 
 * **`FASTFLOAT_HAS_BYTESWAP`**
   Automatically uses std::byteswap if available to reduce code size and speed up.
@@ -69,7 +72,7 @@ Introduced new optional macros to minimize overhead when certain parsing feature
 * Updated benchmarks and tests to validate new restricted configurations.
 * Fixed minor compiler warnings and addressed **PVS-Studio** static analysis feedback.
 * Properly use FASTFLOAT_SIMD_DISABLE_WARNINGS and FASTFLOAT_SIMD_RESTORE_WARNINGS only for instructions that allow unaligned loads.
-* Many small cleanups and fixes.
+* Many small cleanups, fixes and improvements.
 * Added many comments about functionality and realization details.
 
 ---
