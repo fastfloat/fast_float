@@ -39,6 +39,9 @@ chars_format const formats[] = {
     chars_format::scientific,
     chars_format::fixed,
     chars_format::json,
+    chars_format::hex,
+    chars_format::hex | chars_format::general,
+    chars_format::hex | chars_format::fixed,
     chars_format::json_or_infnan,
     chars_format::fortran,
     chars_format::javascript,
@@ -330,7 +333,9 @@ int main() {
       // not numbers
       "auto", "none", "px", "x", "a1", "e5", "E5", "true", "undefined",
       "inherit", "Infinity", "infinity", "INF", "inf", "NaN", "nan", "nan(1)",
-      "i", "n", "Nope", "infx", " 1", "\t1", "_1", "(1)", "#1"};
+      "i", "n", "Nope", "infx", " 1", "\t1", "_1", "(1)", "#1",
+      // hexadecimal digits
+      "10", "ff", "1.8", "a.b", "1p4", "-1p-1", "dead.bee", "FFFFFFFF"};
   for (std::string const &s : cases) {
     if (!check_all(s)) {
       return EXIT_FAILURE;
