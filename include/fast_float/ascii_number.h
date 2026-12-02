@@ -763,6 +763,37 @@ parse_number_string(UC const *p, UC const *pend, parse_options_t<UC> options,
                                                              store_spans);
 }
 
+struct short_decimal_prefix {
+  uint32_t value;
+  uint32_t length;
+};
+
+// The caller checked that 1-7 bytes are available. Keeping the smaller loads
+// out of line also keeps their code and registers out of the eight-byte path.
+template <typename UC>
+fastfloat_never_inline FASTFLOAT_CONSTEXPR20 short_decimal_prefix
+parse_short_decimal_prefix(UC const *p, UC const *pend) noexcept {
+  auto const available = pend - p;
+  // The overlapping reads cover the input without reading past the end.
+  // Zero bytes above the input terminate the digit scan.
+  uint64_t val = 0;
+  if (available >= 4) {
+    val = uint64_t(read4_to_u32(p)) |
+          (uint64_t(read4_to_u32(pend - 4)) << (8 * (available - 4)));
+  } else {
+    // The first, middle, and last positions cover up to three bytes.
+    auto const middle = available / 2;
+    auto const last = available - 1;
+    val = uint8_t(p[0]) | (uint64_t(uint8_t(p[middle])) << (8 * middle)) |
+          (uint64_t(uint8_t(p[last])) << (8 * last));
+  }
+  uint32_t const n = uint32_t(countr_zero_64(decimal_non_digit_mask(val))) >> 3;
+  return {n == 0 ? 0
+                 : parse_eight_digit_values_unrolled((val - 0x3030303030303030)
+                                                     << (64 - 8 * n)),
+          n};
+}
+
 template <typename T, typename UC>
 fastfloat_really_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 parse_int_string(UC const *p, UC const *pend, T &value,
@@ -975,26 +1006,9 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         p += 8;
       }
     } else if (base == 10 && available != 0) {
-      // The overlapping reads cover the input without reading past the end.
-      // Zero bytes above the input terminate the digit scan.
-      uint64_t val = 0;
-      if (available >= 4) {
-        val = uint64_t(read4_to_u32(p)) |
-              (uint64_t(read4_to_u32(pend - 4)) << (8 * (available - 4)));
-      } else {
-        // The first, middle, and last positions cover up to three bytes.
-        auto const middle = available / 2;
-        auto const last = available - 1;
-        val = uint8_t(p[0]) | (uint64_t(uint8_t(p[middle])) << (8 * middle)) |
-              (uint64_t(uint8_t(p[last])) << (8 * last));
-      }
-      uint32_t const n =
-          uint32_t(countr_zero_64(decimal_non_digit_mask(val))) >> 3;
-      if (n != 0) {
-        i = parse_eight_digit_values_unrolled((val - 0x3030303030303030)
-                                              << (64 - 8 * n));
-        p += n;
-      }
+      auto const prefix = parse_short_decimal_prefix(p, pend);
+      i = prefix.value;
+      p += prefix.length;
       digits_done = true;
     }
   }
