@@ -181,10 +181,15 @@ parse_eight_digits_unrolled(UC const *chars) noexcept {
 }
 
 // credit @aqrit
+fastfloat_really_inline constexpr uint64_t
+decimal_non_digit_mask(uint64_t val) noexcept {
+  return ((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
+         0x8080808080808080;
+}
+
 fastfloat_really_inline constexpr bool
 is_made_of_eight_digits_fast(uint64_t val) noexcept {
-  return !((((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
-            0x8080808080808080));
+  return decimal_non_digit_mask(val) == 0;
 }
 
 fastfloat_really_inline constexpr bool
@@ -758,6 +763,37 @@ parse_number_string(UC const *p, UC const *pend, parse_options_t<UC> options,
                                                              store_spans);
 }
 
+struct short_decimal_prefix {
+  uint32_t value;
+  uint32_t length;
+};
+
+// The caller checked that 1-7 bytes are available. Keeping the smaller loads
+// out of line also keeps their code and registers out of the eight-byte path.
+template <typename UC>
+fastfloat_never_inline FASTFLOAT_CONSTEXPR20 short_decimal_prefix
+parse_short_decimal_prefix(UC const *p, UC const *pend) noexcept {
+  auto const available = pend - p;
+  // The overlapping reads cover the input without reading past the end.
+  // Zero bytes above the input terminate the digit scan.
+  uint64_t val = 0;
+  if (available >= 4) {
+    val = uint64_t(read4_to_u32(p)) |
+          (uint64_t(read4_to_u32(pend - 4)) << (8 * (available - 4)));
+  } else {
+    // The first, middle, and last positions cover up to three bytes.
+    auto const middle = available / 2;
+    auto const last = available - 1;
+    val = uint8_t(p[0]) | (uint64_t(uint8_t(p[middle])) << (8 * middle)) |
+          (uint64_t(uint8_t(p[last])) << (8 * last));
+  }
+  uint32_t const n = uint32_t(countr_zero_64(decimal_non_digit_mask(val))) >> 3;
+  return {n == 0 ? 0
+                 : parse_eight_digit_values_unrolled((val - 0x3030303030303030)
+                                                     << (64 - 8 * n)),
+          n};
+}
+
 template <typename T, typename UC>
 fastfloat_really_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 parse_int_string(UC const *p, UC const *pend, T &value,
@@ -945,7 +981,8 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   uint64_t i = 0;
   bool digits_done = false;
   FASTFLOAT_IF_CONSTEXPR17((std::is_same<UC, char>::value)) {
-    if (base == 10 && (pend - p) >= 8) {
+    auto const available = pend - p;
+    if (base == 10 && available >= 8) {
       // Load eight bytes and mark the high bit of every byte that is not a
       // digit. Borrows and carries only move upwards, so the bytes up to and
       // including the first non-digit are marked correctly, and that is all
@@ -953,9 +990,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
       // count then takes the same instructions: no loop to mispredict.
       // Prior work: simdjson (PR 3079) and jsonifier (str_to_i.hpp).
       uint64_t const val = read8_to_u64(p);
-      uint64_t const non_digits =
-          ((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
-          0x8080808080808080;
+      uint64_t const non_digits = decimal_non_digit_mask(val);
       if (non_digits != 0) {
         uint32_t const n = uint32_t(countr_zero_64(non_digits)) >> 3;
         if (n != 0) {
@@ -970,6 +1005,11 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         i = parse_eight_digits_unrolled(val);
         p += 8;
       }
+    } else if (base == 10 && available != 0) {
+      auto const prefix = parse_short_decimal_prefix(p, pend);
+      i = prefix.value;
+      p += prefix.length;
+      digits_done = true;
     }
   }
   if (!digits_done) {
