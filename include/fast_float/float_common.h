@@ -149,12 +149,14 @@ using parse_options = parse_options_t<char>;
      (defined(__ppc64__) || defined(__PPC64__) || defined(__ppc64le__) ||      \
       defined(__PPC64LE__)) ||                                                 \
      defined(__loongarch64) || (defined(__riscv) && __riscv_xlen == 64))
+#define FASTFLOAT_32BIT 0
 #define FASTFLOAT_64BIT 1
 #elif (defined(__i386) || defined(__i386__) || defined(_M_IX86) ||             \
        defined(__arm__) || defined(_M_ARM) || defined(__ppc__) ||              \
        defined(__MINGW32__) || defined(__EMSCRIPTEN__) ||                      \
        (defined(__riscv) && __riscv_xlen == 32))
 #define FASTFLOAT_32BIT 1
+#define FASTFLOAT_64BIT 0
 #else
 // Need to check incrementally, since SIZE_MAX is a size_t, avoid overflow.
 // We can never tell the register width, but the SIZE_MAX is a good
@@ -164,7 +166,9 @@ using parse_options = parse_options_t<char>;
 #error Unknown platform (16-bit, unsupported)
 #elif SIZE_MAX == 0xffffffff
 #define FASTFLOAT_32BIT 1
+#define FASTFLOAT_64BIT 0
 #elif SIZE_MAX == 0xffffffffffffffff
+#define FASTFLOAT_32BIT 0
 #define FASTFLOAT_64BIT 1
 #else
 #error Unknown platform (not 32-bit, not 64-bit?)
@@ -215,9 +219,12 @@ using parse_options = parse_options_t<char>;
 // user defined
 #elif defined(FASTFLOAT_X86_SIMD)
 // user defined level
-static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 42 ||
-                  FASTFLOAT_X86_SIMD == 52 || FASTFLOAT_ARM_NEON,
-              "FASTFLOAT_X86_SIMD should be 20(SSE2), 42(SSE4.2) and 52(AVX2)");
+static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
+                  FASTFLOAT_X86_SIMD == 31 || FASTFLOAT_X86_SIMD == 41 ||
+                  FASTFLOAT_X86_SIMD == 42 || FASTFLOAT_X86_SIMD == 52 ||
+                  FASTFLOAT_ARM_NEON,
+              "FASTFLOAT_X86_SIMD should be 20(SSE2), 30(SSE3), 31(SSSE3), "
+              "41(SSE4.1), 42(SSE4.2) or 52(AVX2)");
 #elif defined(__AVX2__)
 #define FASTFLOAT_X86_SIMD 52
 #elif defined(__AVX__)
@@ -237,6 +244,11 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 42 ||
 #define FASTFLOAT_X86_SIMD 20
 #elif defined(__aarch64__) || defined(_M_ARM64)
 #define FASTFLOAT_ARM_NEON 1
+#define FASTFLOAT_X86_SIMD 0
+#endif
+
+#if FASTFLOAT_X86_SIMD
+#define FASTFLOAT_ARM_NEON 0
 #endif
 
 #if FASTFLOAT_X86_SIMD || FASTFLOAT_ARM_NEON
