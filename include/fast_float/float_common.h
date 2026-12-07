@@ -113,6 +113,36 @@ enum class chars_format : chars_format_t {
 #endif
 };
 
+// Performance hints, passed as a template argument, e.g.,
+//   fast_float::from_chars<fast_float::performance_hints::short_numbers>(
+//       first, last, value);
+// They tell the parser what to expect from the input, or from the program, so
+// that it can parse faster. Combine them with |.
+enum class performance_hints : uint8_t {
+  none = 0,
+  // The sign is hard to predict (e.g., gains and losses), so it is handled
+  // without a branch. The results do not change. Without the hint,
+  // predictable signs (e.g., all positive) are parsed faster. The JSON and
+  // JavaScript formats ignore it.
+  unpredictable_sign = 1 << 0,
+  // The floating-point rounding mode is always the default (round to
+  // nearest), so it is not checked. The results are wrong if the program
+  // parses while another rounding mode is set (see fesetround).
+  assume_round_to_nearest = 1 << 1,
+  // The numbers are short, at most 8 characters (sign and decimal point
+  // included), such as 12.5 or -3.75, and their shapes vary unpredictably
+  // (length, position of the decimal point). Each number must be given alone:
+  // the range [first, last) holds just the number. Such numbers are then
+  // parsed with a few bitwise operations, without branches that depend on
+  // their shape. Do not use it when the numbers have predictable shapes (e.g.,
+  // mostly 0, 1.0 and 0.75 in a regular pattern): the usual parser is then
+  // faster. Inputs that cannot start a number (e.g., "auto") are rejected at
+  // once; other inputs are parsed as usual, only a bit more slowly. The
+  // results do not change. Only for char inputs and the float and double
+  // types; the JSON and JavaScript formats ignore it.
+  short_numbers = 1 << 2,
+};
+
 template <typename UC> struct from_chars_result_t {
   FASTFLOAT_NO_UNIQUE_ADDRESS UC const *ptr;
   FASTFLOAT_NO_UNIQUE_ADDRESS std::errc ec;
@@ -705,6 +735,11 @@ template <typename T> struct binary_format : binary_format_lookup_tables<T> {
   static constexpr am_pow_t largest_power_of_ten();
   static constexpr am_pow_t smallest_power_of_ten();
   static constexpr T exact_power_of_ten(am_pow_t const power);
+  // Returns -10^power if negative is true, and 10^power otherwise, for
+  // 0 <= power <= max_exponent_fast_path(). Selecting the sign by indexing
+  // avoids a branch on the sign, which is often unpredictable.
+  static constexpr T signed_exact_power_of_ten(am_pow_t const power,
+                                               bool const negative);
   static constexpr am_digits max_digits();
   static constexpr equiv_uint exponent_mask();
   static constexpr equiv_uint mantissa_mask();
@@ -712,9 +747,14 @@ template <typename T> struct binary_format : binary_format_lookup_tables<T> {
 };
 
 template <typename U> struct binary_format_lookup_tables<double, U> {
+  // The exact powers of ten, then their negations (see
+  // signed_exact_power_of_ten).
   static constexpr double powers_of_ten[] = {
-      1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
-      1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+      1e0,   1e1,   1e2,   1e3,   1e4,   1e5,   1e6,   1e7,   1e8,   1e9,
+      1e10,  1e11,  1e12,  1e13,  1e14,  1e15,  1e16,  1e17,  1e18,  1e19,
+      1e20,  1e21,  1e22,  -1e0,  -1e1,  -1e2,  -1e3,  -1e4,  -1e5,  -1e6,
+      -1e7,  -1e8,  -1e9,  -1e10, -1e11, -1e12, -1e13, -1e14, -1e15, -1e16,
+      -1e17, -1e18, -1e19, -1e20, -1e21, -1e22};
 
   // Largest integer value v so that (5**index * v) <= 1<<53.
   // 0x20000000000000 == 1 << 53
@@ -763,8 +803,10 @@ constexpr uint64_t binary_format_lookup_tables<double, U>::max_mantissa[];
 #endif
 
 template <typename U> struct binary_format_lookup_tables<float, U> {
-  static constexpr float powers_of_ten[] = {1e0f, 1e1f, 1e2f, 1e3f, 1e4f, 1e5f,
-                                            1e6f, 1e7f, 1e8f, 1e9f, 1e10f};
+  static constexpr float powers_of_ten[] = {
+      1e0f,  1e1f,  1e2f,  1e3f,  1e4f,  1e5f,  1e6f,  1e7f,
+      1e8f,  1e9f,  1e10f, -1e0f, -1e1f, -1e2f, -1e3f, -1e4f,
+      -1e5f, -1e6f, -1e7f, -1e8f, -1e9f, -1e10f};
 
   // Largest integer value v so that (5**index * v) <= 1<<24.
   // 0x1000000 == 1<<24
@@ -893,8 +935,9 @@ inline constexpr am_mant_t binary_format<float>::max_mantissa_fast_path() {
 // credit: Jakub Jelínek
 #ifdef __STDCPP_FLOAT16_T__
 template <typename U> struct binary_format_lookup_tables<std::float16_t, U> {
-  static constexpr std::float16_t powers_of_ten[] = {1e0f16, 1e1f16, 1e2f16,
-                                                     1e3f16, 1e4f16};
+  static constexpr std::float16_t powers_of_ten[] = {
+      1e0f16,  1e1f16,  1e2f16,  1e3f16,  1e4f16,
+      -1e0f16, -1e1f16, -1e2f16, -1e3f16, -1e4f16};
 
   // Largest integer value v so that (5**index * v) <= 1<<11.
   // 0x800 == 1<<11
@@ -953,6 +996,18 @@ binary_format<std::float16_t>::max_exponent_fast_path() {
   return 4;
 }
 
+inline constexpr std::float16_t
+binary_format<std::float16_t>::signed_exact_power_of_ten(am_pow_t power,
+                                                         bool negative) {
+#if defined(__clang__)
+  // Work around clang bug https://godbolt.org/z/zedh7rrhc
+  return static_cast<void>(powers_of_ten[0]),
+         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+#else
+  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+#endif
+}
+
 template <>
 inline constexpr am_bits_t
 binary_format<std::float16_t>::mantissa_explicit_bits() {
@@ -972,7 +1027,7 @@ binary_format<std::float16_t>::max_mantissa_fast_path(am_pow_t power) {
   FASTFLOAT_ASSUME(power >= 0 && power <= 4);
 #if defined(__clang__)
   // Work around clang bug https://godbolt.org/z/zedh7rrhc
-  return (void)max_mantissa[0], max_mantissa[power];
+  return static_cast<void>(max_mantissa[0]), max_mantissa[power];
 #else
   return max_mantissa[power];
 #endif
@@ -1041,8 +1096,9 @@ inline constexpr am_digits binary_format<std::float16_t>::max_digits() {
 // credit: Jakub Jelínek
 #ifdef __STDCPP_BFLOAT16_T__
 template <typename U> struct binary_format_lookup_tables<std::bfloat16_t, U> {
-  static constexpr std::bfloat16_t powers_of_ten[] = {1e0bf16, 1e1bf16, 1e2bf16,
-                                                      1e3bf16};
+  static constexpr std::bfloat16_t powers_of_ten[] = {
+      1e0bf16,  1e1bf16,  1e2bf16,  1e3bf16,
+      -1e0bf16, -1e1bf16, -1e2bf16, -1e3bf16};
 
   // Largest integer value v so that (5**index * v) <= 1<<8.
   // 0x100 == 1<<8
@@ -1078,6 +1134,19 @@ template <>
 inline constexpr am_bits_t
 binary_format<std::bfloat16_t>::max_exponent_fast_path() {
   return 3;
+}
+
+template <>
+inline constexpr std::bfloat16_t
+binary_format<std::bfloat16_t>::signed_exact_power_of_ten(am_pow_t power,
+                                                          bool negative) {
+#if defined(__clang__)
+  // Work around clang bug https://godbolt.org/z/zedh7rrhc
+  return static_cast<void>(powers_of_ten[0]),
+         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+#else
+  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+#endif
 }
 
 template <>
@@ -1239,6 +1308,21 @@ binary_format<double>::exact_power_of_ten(am_pow_t power) {
 }
 
 template <>
+inline constexpr double
+binary_format<double>::signed_exact_power_of_ten(am_pow_t power,
+                                                 bool negative) {
+  // caller is responsible to ensure that
+  FASTFLOAT_ASSUME(power >= 0 && power <= 22);
+#if defined(__clang__)
+  // Work around clang bug https://godbolt.org/z/zedh7rrhc
+  return static_cast<void>(powers_of_ten[0]),
+         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+#else
+  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+#endif
+}
+
+template <>
 inline constexpr float
 binary_format<float>::exact_power_of_ten(am_pow_t power) {
   // caller is responsible to ensure that
@@ -1248,6 +1332,20 @@ binary_format<float>::exact_power_of_ten(am_pow_t power) {
   return (void)powers_of_ten[0], powers_of_ten[power];
 #else
   return powers_of_ten[power];
+#endif
+}
+
+template <>
+inline constexpr float
+binary_format<float>::signed_exact_power_of_ten(am_pow_t power, bool negative) {
+  // caller is responsible to ensure that
+  FASTFLOAT_ASSUME(power >= 0 && power <= 10);
+#if defined(__clang__)
+  // Work around clang bug https://godbolt.org/z/zedh7rrhc
+  return static_cast<void>(powers_of_ten[0]),
+         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+#else
+  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
 #endif
 }
 
@@ -1566,6 +1664,43 @@ constexpr chars_format operator^(chars_format lhs, chars_format rhs) noexcept {
   using int_type = std::underlying_type<chars_format>::type;
   return static_cast<chars_format>(static_cast<int_type>(lhs) ^
                                    static_cast<int_type>(rhs));
+}
+
+fastfloat_inline FASTFLOAT_CONSTEXPR14 chars_format &
+operator&=(chars_format &lhs, chars_format rhs) noexcept {
+  return lhs = (lhs & rhs);
+}
+
+fastfloat_inline FASTFLOAT_CONSTEXPR14 chars_format &
+operator|=(chars_format &lhs, chars_format rhs) noexcept {
+  return lhs = (lhs | rhs);
+}
+
+constexpr performance_hints operator&(performance_hints lhs,
+                                      performance_hints rhs) noexcept {
+  using int_type = std::underlying_type<performance_hints>::type;
+  return static_cast<performance_hints>(static_cast<int_type>(lhs) &
+                                        static_cast<int_type>(rhs));
+}
+
+constexpr performance_hints operator|(performance_hints lhs,
+                                      performance_hints rhs) noexcept {
+  using int_type = std::underlying_type<performance_hints>::type;
+  return static_cast<performance_hints>(static_cast<int_type>(lhs) |
+                                        static_cast<int_type>(rhs));
+}
+
+namespace detail {
+// Whether hints include hint.
+constexpr bool has_hint(performance_hints hints,
+                        performance_hints hint) noexcept {
+  return uint8_t(hints & hint) != 0;
+}
+} // namespace detail
+
+fastfloat_inline FASTFLOAT_CONSTEXPR14 chars_format &
+operator^=(chars_format &lhs, chars_format rhs) noexcept {
+  return lhs = (lhs ^ rhs);
 }
 
 } // namespace fast_float

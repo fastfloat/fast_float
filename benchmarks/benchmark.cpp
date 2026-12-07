@@ -8,6 +8,7 @@
 #endif
 #include "counters/event_counter.h"
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cmath>
 #include <cstdint>
@@ -22,6 +23,7 @@
 #include <sstream>
 #include <stdio.h>
 #include <string>
+#include <vector>
 #include <locale.h>
 
 #include "fast_float/fast_float.h"
@@ -188,8 +190,21 @@ void process(std::vector<std::string> &lines, size_t volume) {
   std::cout << "ASCII volume = " << volumeMB << " MB " << std::endl;
   pretty_print(volume, lines.size(), "fastfloat (64)",
                time_it_ns(lines, findmax_fastfloat<char, double>, repeat));
+  pretty_print(
+      volume, lines.size(), "fastfloat (64, unpredictable sign)",
+      time_it_ns(lines,
+                 findmax_fastfloat_hints<unpredictable_sign, double, char>,
+                 repeat));
+  pretty_print(volume, lines.size(), "fastfloat (64, assume nearest)",
+               time_it_ns(lines,
+                          findmax_fastfloat_hints<assume_nearest, double, char>,
+                          repeat));
   pretty_print(volume, lines.size(), "fastfloat (32)",
                time_it_ns(lines, findmax_fastfloat<char, float>, repeat));
+  pretty_print(volume, lines.size(), "fastfloat (32, assume nearest)",
+               time_it_ns(lines,
+                          findmax_fastfloat_hints<assume_nearest, float, char>,
+                          repeat));
 
   std::vector<std::u16string> lines16 = widen(lines);
   volume = 2 * volume;
@@ -198,8 +213,23 @@ void process(std::vector<std::string> &lines, size_t volume) {
   pretty_print(
       volume, lines.size(), "fastfloat (64)",
       time_it_ns(lines16, findmax_fastfloat<char16_t, double>, repeat));
+  pretty_print(
+      volume, lines.size(), "fastfloat (64, unpredictable sign)",
+      time_it_ns(lines16,
+                 findmax_fastfloat_hints<unpredictable_sign, double, char16_t>,
+                 repeat));
+  pretty_print(
+      volume, lines.size(), "fastfloat (64, assume nearest)",
+      time_it_ns(lines16,
+                 findmax_fastfloat_hints<assume_nearest, double, char16_t>,
+                 repeat));
   pretty_print(volume, lines.size(), "fastfloat (32)",
                time_it_ns(lines16, findmax_fastfloat<char16_t, float>, repeat));
+  pretty_print(
+      volume, lines.size(), "fastfloat (32, assume nearest)",
+      time_it_ns(lines16,
+                 findmax_fastfloat_hints<assume_nearest, float, char16_t>,
+                 repeat));
 }
 
 void fileload(std::string filename) {
@@ -225,6 +255,35 @@ void fileload(std::string filename) {
     lines.emplace_back(line);
   }
   std::cout << "# read " << lines.size() << " lines " << std::endl;
+  process(lines, volume);
+}
+
+// Prices with two decimals and a random sign, e.g., "-731271.51", as in a
+// column of gains and losses. The sign is unpredictable, unlike in canada.txt
+// (where it alternates) or mesh.txt (where there is none). Inspired by
+// https://simonwillison.net/2026/Nov/8/sqlite-parse-number-c-vs-rust/
+void process_prices(size_t count) {
+  std::mt19937_64 gen(1234); // fixed seed: the same data on every run
+  std::uniform_real_distribution<double> dis(-1e6, 1e6);
+  std::vector<std::string> lines;
+  lines.reserve(count);
+  size_t volume = 0;
+  char buffer[64];
+  for (size_t i = 0; i != count; ++i) {
+    char* out = buffer;
+    int len = std::snprintf(buffer, sizeof(buffer), "%.2f", dis(gen));
+#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+    if (buffer[0] == '-') {
+      --len; ++out;
+    }
+#endif
+    lines.emplace_back(out, size_t(len));
+    volume += size_t(len);
+  }
+  std::cout << "#### " << std::endl;
+  std::cout << "# " << count << " prices (random sign, two decimals)"
+            << std::endl;
+  std::cout << "#### " << std::endl;
   process(lines, volume);
 }
 
@@ -262,5 +321,6 @@ int main(int argc, char **argv) {
   fileload(std::string(BENCHMARK_DATA_DIR) + "/canada.txt");
   fileload(std::string(BENCHMARK_DATA_DIR) + "/canada_short.txt");
   fileload(std::string(BENCHMARK_DATA_DIR) + "/mesh.txt");
+  process_prices(100000);
   return EXIT_SUCCESS;
 }
