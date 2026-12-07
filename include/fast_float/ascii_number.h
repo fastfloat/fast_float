@@ -67,7 +67,7 @@ fastfloat_inline constexpr uint32_t byteswap(uint32_t val) noexcept {
 // Read UCs into an unsigned integer. Truncates UC if not char.
 template <typename T, typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 T
-read_chars_to_unsigned(UC const *chars) noexcept {
+read_to_uint(UC const *chars) noexcept {
   if (is_constant_evaluated() || !std::is_same<UC, char>::value) {
     T val = 0;
     for (limb_t i = 0; i != sizeof(T); ++i) {
@@ -87,14 +87,14 @@ read_chars_to_unsigned(UC const *chars) noexcept {
 
 #if FASTFLOAT_USE_SIMD
 
-#if FASTFLOAT_X86_SIMD
-
-// Load 16 bytes unaligned to SSE register.
-template <typename B> fastfloat_inline __m128i load_16_bytes(const B *bytes) {
-  // 16 bytes with unaligned SIMD instruction -> all fine.
+// Load 16 bytes unaligned to SIMD register.
+template <typename B> fastfloat_inline auto load_16_bytes(const B *bytes) {
   FASTFLOAT_SIMD_DISABLE_WARNINGS
+  // 16 bytes with unaligned SIMD instruction -> all fine.
   return
-#if FASTFLOAT_X86_SIMD >= 30
+#if FASTFLOAT_ARM_NEON
+      vld1q_u16(reinterpret_cast<uint16_t const *>(bytes));
+#elif FASTFLOAT_X86_SIMD >= 30
       _mm_lddqu_si128(reinterpret_cast<const __m128i *>(bytes));
 #else
       _mm_loadu_si128(reinterpret_cast<const __m128i *>(bytes));
@@ -102,11 +102,13 @@ template <typename B> fastfloat_inline __m128i load_16_bytes(const B *bytes) {
   FASTFLOAT_SIMD_RESTORE_WARNINGS
 }
 
-fastfloat_inline am_mant_t read(__m128i const data) {
-#ifdef FASTFLOAT_64BIT
+#if FASTFLOAT_X86_SIMD
+
+fastfloat_inline uint64_t read(__m128i const data) {
+#if FASTFLOAT_64BIT
   return static_cast<uint64_t>(_mm_cvtsi128_si64(data));
 #else
-  am_mant_t value FASTFLOAT_INDETERMINATE;
+  uint64_t value FASTFLOAT_INDETERMINATE;
   // Visual Studio + older versions of GCC don't support _mm_storeu_si64
   _mm_storel_epi64(reinterpret_cast<__m128i *>(&value), data);
   return value;
@@ -124,15 +126,6 @@ fastfloat_inline uint64_t simd_read8(char16_t const *chars) {
 
 #elif FASTFLOAT_ARM_NEON
 
-// Load 16 bytes unaligned to NEON register.
-template <typename B>
-fastfloat_inline uint16x8_t load_16_bytes(const B *bytes) {
-  // 16 bytes with unaligned SIMD instruction -> all fine.
-  FASTFLOAT_SIMD_DISABLE_WARNINGS
-  return vld1q_u16(reinterpret_cast<uint16_t const *>(bytes));
-  FASTFLOAT_SIMD_RESTORE_WARNINGS
-}
-
 fastfloat_inline uint64_t simd_read8(uint16x8_t const &data) {
   uint8x8_t utf8_packed = vmovn_u16(data);
   return vget_lane_u64(vreinterpret_u64_u8(utf8_packed), 0);
@@ -142,7 +135,7 @@ fastfloat_inline uint64_t simd_read8(char16_t const *chars) {
   return simd_read8(load_16_bytes(chars));
 }
 
-#endif // FASTFLOAT_X86_SIMD
+#endif
 
 #endif
 
@@ -186,8 +179,7 @@ template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 uint32_t
 parse_8_digits(UC const *chars) noexcept {
   if (is_constant_evaluated() || !has_simd_opt<UC>()) {
-    return parse_8_digits(
-        read_chars_to_unsigned<uint64_t>(chars)); // truncation okay
+    return parse_8_digits(read_to_uint<uint64_t>(chars)); // truncation okay
   }
   return parse_8_digits(simd_read8(chars));
 }
@@ -213,26 +205,95 @@ parse_4_digits(uint32_t val) noexcept {
 
 #if FASTFLOAT_X86_SIMD
 
-#if FASTFLOAT_X86_SIMD >= 31
+#if 0 // FASTFLOAT_32BIT // TODO: fix me
+
+// Calculate (value * multiplier + add) modulo 2^64.
+//
+// The 64-bit value is represented by two 32-bit halves:
+//   value = low + high * 2^32
+//
+// PMULUDQ calculates both unsigned 32x32 -> 64-bit products.
+// The high-half product contributes only its lower 32 bits,
+// because it is shifted left by 32 in the final 64-bit result.
+fastfloat_inline __m128i simd_mul_add(__m128i value, uint32_t multiplier,
+                                      __m128i add) noexcept {
+  // Duplicate the low and high 32-bit halves into even-numbered lanes.
+  const __m128i halves = _mm_shuffle_epi32(value, _MM_SHUFFLE(1, 1, 0, 0));
+
+  // Calculate low * multiplier and high * multiplier.
+  const __m128i products =
+      _mm_mul_epu32(halves, _mm_set1_epi32(static_cast<int32_t>(multiplier)));
+
+  // Extract the low 32 bits of high * multiplier into the low dword.
+  const __m128i high_product =
+      _mm_shuffle_epi32(products, _MM_SHUFFLE(2, 2, 2, 2));
+
+  // Reconstruct the 64-bit product:
+  //   low * multiplier + (high * multiplier << 32)
+  const __m128i result =
+      _mm_add_epi64(products, _mm_slli_epi64(high_product, 32));
+
+  // Add the next digit block.
+  return _mm_add_epi64(result, add);
+}
+
+// Calculate (value * 10^8 + add) modulo 2^64.
+fastfloat_inline __m128i simd_mul_add_1e8(__m128i value, __m128i add) noexcept {
+  return simd_mul_add(value, 100000000U, add);
+}
+
+// Calculate (value * 10^16 + add) modulo 2^64.
+//
+// 10^16 = 10^8 * 10^8.
+// Two exact modulo-2^64 multiplications avoid a separate
+// implementation for the 54-bit multiplier.
+fastfloat_inline __m128i simd_mul_add_1e16(__m128i value,
+                                           __m128i add) noexcept {
+  const __m128i intermediate =
+      simd_mul_add(value, 100000000U, _mm_setzero_si128());
+
+  return simd_mul_add(intermediate, 100000000U, add);
+}
+
+#endif
+
+#if FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
 // credit @hedgehoginthecpp
 fastfloat_inline __m128i parse_4x4_digits(__m128i data) noexcept {
+#if FASTFLOAT_X86_SIMD >= 31
   // 1. convert from ASCII '0' .. '9' to numbers 0 .. 9
   const __m128i ascii0 = _mm_set1_epi8('0');
+
   const __m128i t0 = _mm_subs_epu8(data, ascii0);
 
   // 2. convert to 2-digit numbers
   const __m128i mul_1_10 =
       _mm_setr_epi8(10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1);
   const __m128i t1 = _mm_maddubs_epi16(t0, mul_1_10);
+#else // TODO
 
+  // 1. convert from ASCII '0' .. '9' to numbers 0 .. 9
+
+  // Unpack the lower eight bytes into eight 16-bit integers.
+  const __m128i lo = _mm_unpacklo_epi8(data, _mm_setzero_si128());
+  // Unpack the upper eight bytes into eight 16-bit integers.
+  const __m128i hi = _mm_unpackhi_epi8(data, _mm_setzero_si128());
+
+  // Combine each pair of digits: d0 * 10 + d1.
+  const __m128i mul_1_10 = _mm_setr_epi16(10, 1, 10, 1, 10, 1, 10, 1);
+  const __m128i pairs_lo = _mm_madd_epi16(lo, mul_1_10);
+  const __m128i pairs_hi = _mm_madd_epi16(hi, mul_1_10);
+
+  // 2. convert to 2-digit numbers
+  const __m128i t1 = _mm_packs_epi32(pairs_lo, pairs_hi);
+#endif
   // 3. convert to 4-digit numbers
   const __m128i mul_1_100 = _mm_setr_epi16(100, 1, 100, 1, 100, 1, 100, 1);
   return _mm_madd_epi16(t1, mul_1_100);
 }
-#endif
 
 // credit @hedgehoginthecpp
-fastfloat_inline am_mant_t convert_4x4_to_16_digits(__m128i data) noexcept {
+fastfloat_inline __m128i convert_4x4_to_16_digits(__m128i data) noexcept {
   // 4. convert to 16-digit number
 
   // Four 32-bit values (0..9999) -> four 16-bit values.
@@ -245,26 +306,57 @@ fastfloat_inline am_mant_t convert_4x4_to_16_digits(__m128i data) noexcept {
       _mm_madd_epi16(packed, _mm_setr_epi16(10000, 1, 10000, 1, 0, 0, 0, 0));
 
 #if FASTFLOAT_X86_SIMD >= 41
-  const auto a = static_cast<uint32_t>(_mm_cvtsi128_si32(pairs));
-
-  const auto b = static_cast<uint32_t>(_mm_extract_epi32(pairs, 1));
-
-  return static_cast<am_mant_t>(a) * 100000000ULL + b;
+  return pairs;
 #else
   // Rearrange [a, b, 0, 0] into [a, 0, b, a].
   const __m128i ab0b = _mm_shuffle_epi32(pairs, _MM_SHUFFLE(0, 1, 2, 0));
 
-  // Calculate:
-  //   a * 100000000
-  //   b * 1
+  // Calculate two 64-bit products:
+  //   product[0] = a * 100000000
+  //   product[1] = b
   const __m128i products =
       _mm_mul_epu32(ab0b, _mm_setr_epi32(100000000, 0, 1, 0));
 
-  // Swap the two 64-bit lanes and add them.
-  const __m128i result = _mm_add_epi64(
-      products, _mm_shuffle_epi32(products, _MM_SHUFFLE(1, 0, 3, 2)));
+  // Swap the two 64-bit products and add them.
+  // The low 64-bit lane now contains a * 100000000 + b.
+  return _mm_add_epi64(products,
+                       _mm_shuffle_epi32(products, _MM_SHUFFLE(1, 0, 3, 2)));
+#endif
+}
 
-  return read(result);
+// credit @hedgehoginthecpp
+fastfloat_inline uint64_t parse_16_digits(__m128i data) {
+  const __m128i digits = convert_4x4_to_16_digits(parse_4x4_digits(data));
+#if FASTFLOAT_X86_SIMD >= 41
+  // SSE4.1: extract the two 32-bit values directly.
+  const auto a = static_cast<uint32_t>(_mm_cvtsi128_si32(digits));
+  const auto b = static_cast<uint32_t>(_mm_extract_epi32(digits, 1));
+  return static_cast<uint64_t>(a) * 100000000ULL + b;
+#else // TODO fix me
+  return read(digits);
+#endif
+}
+
+// credit @hedgehoginthecpp
+fastfloat_inline void parse_16_digits_and_update(char const *p,
+                                                 am_mant_t &value) noexcept {
+  const __m128i data = load_16_bytes(p);
+  const __m128i digits = convert_4x4_to_16_digits(parse_4x4_digits(data));
+#if FASTFLOAT_64BIT
+  const auto a = static_cast<uint32_t>(_mm_cvtsi128_si32(digits));
+  const auto b = static_cast<uint32_t>(_mm_extract_epi32(digits, 1));
+  value = value * 10000000000000000ULL +
+          (static_cast<am_mant_t>(a) * 100000000ULL + b);
+#else
+  // Load the current 64-bit value into the low XMM lane.
+  const __m128i current =
+      _mm_loadl_epi64(reinterpret_cast<__m128i const *>(&value));
+
+  // Calculate value * 10^16 + digits without scalar extraction.
+  const __m128i result = simd_mul_add_1e16(current, digits);
+
+  // Store the resulting low 64-bit lane back into value.
+  _mm_storel_epi64(reinterpret_cast<__m128i *>(&value), result);
 #endif
 }
 
@@ -286,8 +378,7 @@ fastfloat_inline bool parse_if_16_digits(char const *chars,
                        _SIDD_NEGATIVE_POLARITY | _SIDD_LEAST_SIGNIFICANT) ==
       16) {
 
-    value = value * 10000000000000000ULL +
-            convert_4x4_to_16_digits(parse_4x4_digits(data));
+    value = value * 10000000000000000ULL + parse_16_digits(data);
     return true;
   }
 
@@ -295,37 +386,33 @@ fastfloat_inline bool parse_if_16_digits(char const *chars,
 }
 #endif
 
-#if FASTFLOAT_X86_SIMD >= 31
-// credit @hedgehoginthecpp
-fastfloat_inline uint64_t parse_16_digits(char const *p) noexcept {
-  return convert_4x4_to_16_digits(parse_4x4_digits(load_16_bytes(p)));
-}
 #endif
 
 // credit @hedgehoginthecpp
+// Parse ASCII digits until significant numbers produces 19 digits output.
+// The caller must guarantee that all characters are digits.
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 parse_digits_until_19(char const *&p, char const *pend, am_mant_t &mantissa) {
   FASTFLOAT_ASSUME(mantissa < 100);
-#if FASTFLOAT_X86_SIMD >= 31
+#if FASTFLOAT_X86_SIMD >= 31 // TODO fix me
   if (!is_constant_evaluated()) {
     // If mantissa < 10^2, a 16-digit block is guaranteed < 10^18 - 1.
     while (std::distance(p, pend) >= 16 && mantissa < 100) {
-      auto const value = parse_16_digits(p);
-      mantissa = mantissa * 10000000000000000ULL + value;
+      parse_16_digits_and_update(p, mantissa);
       p += 16;
     }
   }
 #endif
+  FASTFLOAT_ASSUME(mantissa < am_mant_t(1e10));
   // If mantissa < 10^10, a 8-digit block is guaranteed < 10^18 - 1.
   while (std::distance(p, pend) >= 8 && mantissa < 10000000000ULL) {
-    auto const value = parse_8_digits(p);
-    mantissa = mantissa * 100000000ULL + value;
+    mantissa = mantissa * 100000000ULL + parse_8_digits(p);
     p += 8;
   }
+  FASTFLOAT_ASSUME(mantissa < am_mant_t(1e12));
   // If mantissa < 10^12, a 4-digit block is guaranteed < 10^18 - 1.
   if (std::distance(p, pend) >= 4 && mantissa < 1000000000000ULL) {
-    auto const value = read_chars_to_unsigned<uint32_t>(p);
-    mantissa = mantissa * 10000 + parse_4_digits(value);
+    mantissa = mantissa * 10000 + parse_4_digits(read_to_uint<uint32_t>(p));
     p += 4;
   }
   FASTFLOAT_ASSUME(mantissa < am_mant_t(1e18 - 1));
@@ -439,7 +526,7 @@ loop_parse_if_digits(UC const *&p, UC const *const pend, uint64_t &i) noexcept {
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(char const *&p, char const *const pend,
                      am_mant_t &i) noexcept {
-#if FASTFLOAT_USE_SIMD && FASTFLOAT_X86_SIMD >= 42
+#if FASTFLOAT_X86_SIMD >= 42
   if (!is_constant_evaluated()) {
     // SSE4.2 handles 16 bytes at once.
     while (std::distance(p, pend) >= 16)
@@ -452,7 +539,7 @@ loop_parse_if_digits(char const *&p, char const *const pend,
 #endif
   // Optimizes better than parse_if_eight_digits_unrolled() for char.
   while (std::distance(p, pend) >= 8 /*sizeof(uint64_t)*/) {
-    auto const val = read_chars_to_unsigned<uint64_t>(p);
+    auto const val = read_to_uint<uint64_t>(p);
     if (is_made_of_8_digits(val)) {
       i = i * 100000000 + parse_8_digits(val); // may overflow, that's ok
       p += sizeof(uint64_t);
@@ -466,7 +553,7 @@ loop_parse_if_digits(char const *&p, char const *const pend,
   // short remainders, but that verdict predates the span-elision restructure;
   // with the leaner hot path the 4-digit step now wins on gcc as well.
   if (std::distance(p, pend) >= 4 /*sizeof(uint32_t)*/) {
-    auto const val = read_chars_to_unsigned<uint32_t>(p);
+    auto const val = read_to_uint<uint32_t>(p);
     if (is_made_of_4_digits(val)) {
       i = i * 10000 + parse_4_digits(val); // may overflow, that's ok
       p += sizeof(uint32_t);
@@ -906,7 +993,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
       uint32_t digits;
 
       if (len >= sizeof(uint32_t)) {
-        digits = read_chars_to_unsigned<uint32_t>(p);
+        digits = read_to_uint<uint32_t>(p);
       } else {
         uint32_t const b0 = static_cast<uint8_t>(p[0]);
         uint32_t const b1 = (len > 1) ? static_cast<uint8_t>(p[1]) : 0x00u;
@@ -971,7 +1058,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     if FASTFLOAT_CONSTEXPR17 (std::is_same<T, std::uint16_t>::value &&
                               sizeof(UC) == 1) {
       if (len >= sizeof(uint32_t)) {
-        auto const digits = read_chars_to_unsigned<uint32_t>(p);
+        auto const digits = read_to_uint<uint32_t>(p);
         if (is_made_of_4_digits(digits)) {
           auto v = parse_4_digits(digits);
           if (len >= 5 && is_integer(p[4])) {
@@ -1015,7 +1102,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
       // the trailing-zero count looks at. With 0 to 7 digits, every digit
       // count then takes the same instructions: no loop to mispredict.
       // Prior work: simdjson (PR 3079) and jsonifier (str_to_i.hpp).
-      uint64_t const val = read_chars_to_unsigned<uint64_t>(p);
+      uint64_t const val = read_to_uint<uint64_t>(p);
       uint64_t const non_digits =
           ((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
           0x8080808080808080;

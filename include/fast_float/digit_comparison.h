@@ -218,12 +218,11 @@ is_truncated(span<UC const> s) noexcept {
   return is_truncated(s.ptr, s.ptr + s.len());
 }
 
-#if defined(FASTFLOAT_64BIT_LIMB) && defined(FASTFLOAT_X86_SIMD) &&            \
-    FASTFLOAT_X86_SIMD >= 31
+#if FASTFLOAT_64BIT_LIMB && FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-parse_sixteen_digits(char const *&p, limb &value, am_digits &counter,
-                     am_digits &count) noexcept {
-  value = parse_16_digits(p);
+parse_16_digits(char const *&p, limb &value, am_digits &counter,
+                am_digits &count) noexcept {
+  parse_16_digits_and_update(p, value);
   p += 16;
   counter += 16;
   count += 16;
@@ -232,13 +231,13 @@ parse_sixteen_digits(char const *&p, limb &value, am_digits &counter,
 
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-parse_sixteen_digits(UC const *&, limb &, am_digits &,
-                     am_digits &) noexcept { /* dummy for compile */ }
+parse_16_digits(UC const *&, limb &, am_digits &,
+                am_digits &) noexcept { /* dummy for compile */ }
 
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-parse_eight_digits(UC const *&p, limb &value, am_digits &counter,
-                   am_digits &count) noexcept {
+parse_8_digits(UC const *&p, limb &value, am_digits &counter,
+               am_digits &count) noexcept {
   value = value * 100000000 + parse_8_digits(p);
   p += 8;
   counter += 8;
@@ -247,9 +246,9 @@ parse_eight_digits(UC const *&p, limb &value, am_digits &counter,
 
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR14 void
-parse_four_digits(UC const *&p, limb &value, am_digits &counter,
-                  am_digits &count) noexcept {
-  value = value * 10000 + parse_4_digits(read_chars_to_unsigned<uint32_t>(p));
+parse_4_digits(UC const *&p, limb &value, am_digits &counter,
+               am_digits &count) noexcept {
+  value = value * 10000 + parse_4_digits(read_to_uint<uint32_t>(p));
   p += 4;
   counter += 4;
   count += 4;
@@ -257,8 +256,8 @@ parse_four_digits(UC const *&p, limb &value, am_digits &counter,
 
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR14 void
-parse_one_digit(UC const *&p, limb &value, am_digits &counter,
-                am_digits &count) noexcept {
+parse_1_digit(UC const *&p, limb &value, am_digits &counter,
+              am_digits &count) noexcept {
   value = value * 10 + limb(*p - UC('0'));
   ++p;
   ++counter;
@@ -302,25 +301,24 @@ parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
   skip_zeros(p, pend);
   // process all digits, in increments of step per loop
   while (p != pend) {
-#if defined(FASTFLOAT_64BIT_LIMB) && defined(FASTFLOAT_X86_SIMD) &&            \
-    FASTFLOAT_X86_SIMD >= 31
+#if FASTFLOAT_64BIT_LIMB && FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
     if FASTFLOAT_CONSTEXPR17 (sizeof(UC) == 1) {
       if (!is_constant_evaluated() && std::distance(p, pend) >= 16 &&
           step - counter >= 16 && max_digits - digits >= 16) {
-        parse_sixteen_digits(p, value, counter, digits);
+        parse_16_digits(p, value, counter, digits);
       }
     }
 #endif
     while (std::distance(p, pend) >= 8 && step - counter >= 8 &&
            max_digits - digits >= 8) {
-      parse_eight_digits(p, value, counter, digits);
+      parse_8_digits(p, value, counter, digits);
     }
     if (std::distance(p, pend) >= 4 && step - counter >= 4 &&
         max_digits - digits >= 4) {
-      parse_four_digits(p, value, counter, digits);
+      parse_4_digits(p, value, counter, digits);
     }
     while (counter < step && p != pend && digits < max_digits) {
-      parse_one_digit(p, value, counter, digits);
+      parse_1_digit(p, value, counter, digits);
     }
     if (digits == max_digits) {
       // add the temporary value, then check if we've truncated any digits
@@ -352,21 +350,20 @@ parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
     }
     // process all digits, in increments of step per loop
     while (p != pend) {
-#if defined(FASTFLOAT_64BIT_LIMB) && defined(FASTFLOAT_X86_SIMD) &&            \
-    FASTFLOAT_X86_SIMD >= 31
+#if FASTFLOAT_64BIT_LIMB && FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
       if FASTFLOAT_CONSTEXPR17 (sizeof(UC) == 1) {
         if (!is_constant_evaluated() && std::distance(p, pend) >= 16 &&
             step - counter >= 16 && max_digits - digits >= 16) {
-          parse_sixteen_digits(p, value, counter, digits);
+          parse_16_digits(p, value, counter, digits);
         }
       }
 #endif
       while (std::distance(p, pend) >= 8 && step - counter >= 8 &&
              max_digits - digits >= 8) {
-        parse_eight_digits(p, value, counter, digits);
+        parse_8_digits(p, value, counter, digits);
       }
       while (counter < step && p != pend && digits < max_digits) {
-        parse_one_digit(p, value, counter, digits);
+        parse_1_digit(p, value, counter, digits);
       }
       if (digits == max_digits) {
         // add the temporary value, then check if we've truncated any digits
