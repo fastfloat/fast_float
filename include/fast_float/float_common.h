@@ -162,11 +162,11 @@ template <typename UC> struct parse_options_t {
       : format(fmt), base(b), decimal_point(dot) {}
 
   /** Which number formats are accepted */
-  chars_format format;
+  FASTFLOAT_NO_UNIQUE_ADDRESS chars_format format;
   /** The base used for integers */
-  base_t base;
+  FASTFLOAT_NO_UNIQUE_ADDRESS base_t base;
   /** The character used as decimal point for floats */
-  UC decimal_point;
+  FASTFLOAT_NO_UNIQUE_ADDRESS UC decimal_point;
 };
 
 using parse_options = parse_options_t<char>;
@@ -738,8 +738,12 @@ template <typename T> struct binary_format : binary_format_lookup_tables<T> {
   // Returns -10^power if negative is true, and 10^power otherwise, for
   // 0 <= power <= max_exponent_fast_path(). Selecting the sign by indexing
   // avoids a branch on the sign, which is often unpredictable.
-  static constexpr T signed_exact_power_of_ten(am_pow_t const power,
-                                               bool const negative);
+  static constexpr T signed_exact_power_of_ten(am_pow_t const power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                               ,
+                                               bool const negative
+#endif
+  );
   static constexpr am_digits max_digits();
   static constexpr equiv_uint exponent_mask();
   static constexpr equiv_uint mantissa_mask();
@@ -749,12 +753,56 @@ template <typename T> struct binary_format : binary_format_lookup_tables<T> {
 template <typename U> struct binary_format_lookup_tables<double, U> {
   // The exact powers of ten, then their negations (see
   // signed_exact_power_of_ten).
-  static constexpr double powers_of_ten[] = {
-      1e0,   1e1,   1e2,   1e3,   1e4,   1e5,   1e6,   1e7,   1e8,   1e9,
-      1e10,  1e11,  1e12,  1e13,  1e14,  1e15,  1e16,  1e17,  1e18,  1e19,
-      1e20,  1e21,  1e22,  -1e0,  -1e1,  -1e2,  -1e3,  -1e4,  -1e5,  -1e6,
-      -1e7,  -1e8,  -1e9,  -1e10, -1e11, -1e12, -1e13, -1e14, -1e15, -1e16,
-      -1e17, -1e18, -1e19, -1e20, -1e21, -1e22};
+  static constexpr double powers_of_ten[] = {1e0,
+                                             1e1,
+                                             1e2,
+                                             1e3,
+                                             1e4,
+                                             1e5,
+                                             1e6,
+                                             1e7,
+                                             1e8,
+                                             1e9,
+                                             1e10,
+                                             1e11,
+                                             1e12,
+                                             1e13,
+                                             1e14,
+                                             1e15,
+                                             1e16,
+                                             1e17,
+                                             1e18,
+                                             1e19,
+                                             1e20,
+                                             1e21,
+                                             1e22
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                             ,
+                                             -1e0,
+                                             -1e1,
+                                             -1e2,
+                                             -1e3,
+                                             -1e4,
+                                             -1e5,
+                                             -1e6,
+                                             -1e7,
+                                             -1e8,
+                                             -1e9,
+                                             -1e10,
+                                             -1e11,
+                                             -1e12,
+                                             -1e13,
+                                             -1e14,
+                                             -1e15,
+                                             -1e16,
+                                             -1e17,
+                                             -1e18,
+                                             -1e19,
+                                             -1e20,
+                                             -1e21,
+                                             -1e22
+#endif
+  };
 
   // Largest integer value v so that (5**index * v) <= 1<<53.
   // 0x20000000000000 == 1 << 53
@@ -803,10 +851,32 @@ constexpr uint64_t binary_format_lookup_tables<double, U>::max_mantissa[];
 #endif
 
 template <typename U> struct binary_format_lookup_tables<float, U> {
-  static constexpr float powers_of_ten[] = {
-      1e0f,  1e1f,  1e2f,  1e3f,  1e4f,  1e5f,  1e6f,  1e7f,
-      1e8f,  1e9f,  1e10f, -1e0f, -1e1f, -1e2f, -1e3f, -1e4f,
-      -1e5f, -1e6f, -1e7f, -1e8f, -1e9f, -1e10f};
+  static constexpr float powers_of_ten[] = {1e0f,
+                                            1e1f,
+                                            1e2f,
+                                            1e3f,
+                                            1e4f,
+                                            1e5f,
+                                            1e6f,
+                                            1e7f,
+                                            1e8f,
+                                            1e9f,
+                                            1e10f
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                            ,
+                                            -1e0f,
+                                            -1e1f,
+                                            -1e2f,
+                                            -1e3f,
+                                            -1e4f,
+                                            -1e5f,
+                                            -1e6f,
+                                            -1e7f,
+                                            -1e8f,
+                                            -1e9f,
+                                            -1e10f
+#endif
+  };
 
   // Largest integer value v so that (5**index * v) <= 1<<24.
   // 0x1000000 == 1<<24
@@ -935,9 +1005,20 @@ inline constexpr am_mant_t binary_format<float>::max_mantissa_fast_path() {
 // credit: Jakub Jelínek
 #ifdef __STDCPP_FLOAT16_T__
 template <typename U> struct binary_format_lookup_tables<std::float16_t, U> {
-  static constexpr std::float16_t powers_of_ten[] = {
-      1e0f16,  1e1f16,  1e2f16,  1e3f16,  1e4f16,
-      -1e0f16, -1e1f16, -1e2f16, -1e3f16, -1e4f16};
+  static constexpr std::float16_t powers_of_ten[] = {1e0f16,
+                                                     1e1f16,
+                                                     1e2f16,
+                                                     1e3f16,
+                                                     1e4f16
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                     ,
+                                                     -1e0f16,
+                                                     -1e1f16,
+                                                     -1e2f16,
+                                                     -1e3f16,
+                                                     -1e4f16
+#endif
+  };
 
   // Largest integer value v so that (5**index * v) <= 1<<11.
   // 0x800 == 1<<11
@@ -998,14 +1079,26 @@ binary_format<std::float16_t>::max_exponent_fast_path() {
 
 template <>
 inline constexpr std::float16_t
-binary_format<std::float16_t>::signed_exact_power_of_ten(am_pow_t power,
-                                                         bool negative) {
+binary_format<std::float16_t>::signed_exact_power_of_ten(am_pow_t const power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                         ,
+                                                         bool const negative
+#endif
+) {
 #if defined(__clang__)
   // Work around clang bug https://godbolt.org/z/zedh7rrhc
   return static_cast<void>(powers_of_ten[0]),
-         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+         powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #else
-  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+  return powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #endif
 }
 
@@ -1097,9 +1190,18 @@ inline constexpr am_digits binary_format<std::float16_t>::max_digits() {
 // credit: Jakub Jelínek
 #ifdef __STDCPP_BFLOAT16_T__
 template <typename U> struct binary_format_lookup_tables<std::bfloat16_t, U> {
-  static constexpr std::bfloat16_t powers_of_ten[] = {
-      1e0bf16,  1e1bf16,  1e2bf16,  1e3bf16,
-      -1e0bf16, -1e1bf16, -1e2bf16, -1e3bf16};
+  static constexpr std::bfloat16_t powers_of_ten[] = {1e0bf16,
+                                                      1e1bf16,
+                                                      1e2bf16,
+                                                      1e3bf16
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                      ,
+                                                      -1e0bf16,
+                                                      -1e1bf16,
+                                                      -1e2bf16,
+                                                      -1e3bf16
+#endif
+  };
 
   // Largest integer value v so that (5**index * v) <= 1<<8.
   // 0x100 == 1<<8
@@ -1139,14 +1241,26 @@ binary_format<std::bfloat16_t>::max_exponent_fast_path() {
 
 template <>
 inline constexpr std::bfloat16_t
-binary_format<std::bfloat16_t>::signed_exact_power_of_ten(am_pow_t power,
-                                                          bool negative) {
+binary_format<std::bfloat16_t>::signed_exact_power_of_ten(am_pow_t const power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                          ,
+                                                          bool const negative
+#endif
+) {
 #if defined(__clang__)
   // Work around clang bug https://godbolt.org/z/zedh7rrhc
   return static_cast<void>(powers_of_ten[0]),
-         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+         powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #else
-  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+  return powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #endif
 }
 
@@ -1310,16 +1424,28 @@ binary_format<double>::exact_power_of_ten(am_pow_t power) {
 
 template <>
 inline constexpr double
-binary_format<double>::signed_exact_power_of_ten(am_pow_t power,
-                                                 bool negative) {
+binary_format<double>::signed_exact_power_of_ten(am_pow_t const power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                 ,
+                                                 bool const negative
+#endif
+) {
   // caller is responsible to ensure that
   FASTFLOAT_ASSUME(power >= 0 && power <= 22);
 #if defined(__clang__)
   // Work around clang bug https://godbolt.org/z/zedh7rrhc
   return static_cast<void>(powers_of_ten[0]),
-         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+         powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #else
-  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+  return powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #endif
 }
 
@@ -1338,15 +1464,28 @@ binary_format<float>::exact_power_of_ten(am_pow_t power) {
 
 template <>
 inline constexpr float
-binary_format<float>::signed_exact_power_of_ten(am_pow_t power, bool negative) {
+binary_format<float>::signed_exact_power_of_ten(am_pow_t const power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                ,
+                                                bool const negative
+#endif
+) {
   // caller is responsible to ensure that
   FASTFLOAT_ASSUME(power >= 0 && power <= 10);
 #if defined(__clang__)
   // Work around clang bug https://godbolt.org/z/zedh7rrhc
   return static_cast<void>(powers_of_ten[0]),
-         powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+         powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #else
-  return powers_of_ten[power + (negative ? max_exponent_fast_path() + 1 : 0)];
+  return powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
 #endif
 }
 
