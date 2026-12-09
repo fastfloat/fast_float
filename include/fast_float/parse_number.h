@@ -848,7 +848,7 @@ from_chars_float_hex(UC const *first, UC const *last, T &value,
   }
   if (!has_digits) {
 #ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-    return;
+    return answer;
 #else
     if (chars_format_t(options.format & chars_format::no_infnan)) {
       return answer;

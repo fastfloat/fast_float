@@ -108,8 +108,8 @@ bool same_parse(std::basic_string<UC> const &s, chars_format fmt) {
   auto const b = fast_float::parse_number_string_impl<json, false, UC, true>(
       first, last, options, true);
   bool const ok =
-      a.valid == b.valid && a.error == b.error && a.lastmatch == b.lastmatch &&
-      (!a.valid ||
+      a.invalid == b.invalid && a.error == b.error && a.lastmatch == b.lastmatch &&
+      (a.invalid ||
        (a.negative == b.negative && a.mantissa == b.mantissa &&
         a.exponent == b.exponent && a.too_many_digits == b.too_many_digits));
   if (!ok) {
