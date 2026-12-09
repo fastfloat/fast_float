@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 4.4)
+
 include(FetchContent)
 
 FetchContent_Declare(
@@ -8,7 +10,7 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(counters)
 
-add_executable(realbenchmark benchmark.cpp)
+add_executable(realbenchmark benchmark.cpp benchmark_hints.cpp)
 target_link_libraries(realbenchmark PRIVATE counters::counters)
 add_executable(bench_ip bench_ip.cpp)
 add_executable(bench_uint16 bench_uint16.cpp)

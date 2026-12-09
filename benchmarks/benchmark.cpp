@@ -1,8 +1,12 @@
+#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+
 #if defined(__linux__) || (__APPLE__ && __aarch64__)
 #define USING_COUNTERS
 #endif
 #include "counters/event_counter.h"
 #include <algorithm>
+#include "fast_float/fast_float.h"
 #include <chrono>
 #include <climits>
 #include <cmath>
@@ -21,12 +25,32 @@
 #include <vector>
 #include <locale.h>
 
-#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+template <typename CharT, typename Value>
+Value findmax_fastfloat(std::vector<std::basic_string<CharT>> &s) {
+  Value answer = 0;
+  Value x FASTFLOAT_INDETERMINATE;
+  for (auto &st : s) {
+    auto [p, ec] = fast_float::from_chars(st.data(), st.data() + st.size(), x);
 
-#include "fast_float/fast_float.h"
+    if (p == st.data()) {
+      throw std::runtime_error("bug in findmax_fastfloat");
+    }
+    answer = answer > x ? answer : x;
+  }
+  return answer;
+}
 
-#include "benchmark_hints.h"
+// Defined in benchmark_hints.cpp: the same loops, with performance hints. They
+// are in their own translation unit: with them, this file would hold many more
+// instantiations of the parser, and GCC would stop inlining it into the loops
+// above.
+template <fast_float::performance_hints Hints, typename T, typename CharT>
+double findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s);
+
+constexpr fast_float::performance_hints unpredictable_sign =
+    fast_float::performance_hints::unpredictable_sign;
+constexpr fast_float::performance_hints assume_nearest =
+    fast_float::performance_hints::assume_round_to_nearest;
 
 #ifdef USING_COUNTERS
 
@@ -120,7 +144,7 @@ time_it_ns(std::vector<std::basic_string<CharT>> &lines, T const &function,
   double average = 0;
   double min_value = DBL_MAX;
   bool printed_bug = false;
-  for (size_t i = 0; i != repeat; ++i) {
+  for (uint32_t i = 0; i != repeat; ++i) {
     t1 = std::chrono::high_resolution_clock::now();
     auto const ts = function(lines);
     t2 = std::chrono::high_resolution_clock::now();
@@ -170,7 +194,7 @@ std::vector<std::u16string> widen(const std::vector<std::string> &lines) {
 }
 
 void process(std::vector<std::string> &lines, size_t volume) {
-  size_t constexpr repeat = 1000;
+  uint32_t constexpr repeat = 1000;
   double volumeMB = volume / (1024. * 1024.);
   std::cout << "ASCII volume = " << volumeMB << " MB " << std::endl;
   pretty_print(volume, lines.size(), "fastfloat (64)",
@@ -201,20 +225,18 @@ void process(std::vector<std::string> &lines, size_t volume) {
   pretty_print(
       volume, lines.size(), "fastfloat (64, unpredictable sign)",
       time_it_ns(lines16,
-                 findmax_fastfloat_hints<unpredictable_sign, double, char16_t>,
+                 findmax_fastfloat<double, char16_t, unpredictable_sign>,
                  repeat));
-  pretty_print(
-      volume, lines.size(), "fastfloat (64, assume nearest)",
-      time_it_ns(lines16,
-                 findmax_fastfloat_hints<assume_nearest, double, char16_t>,
-                 repeat));
+  pretty_print(volume, lines.size(), "fastfloat (64, assume nearest)",
+               time_it_ns(lines16,
+                          findmax_fastfloat<double, char16_t, assume_nearest>,
+                          repeat));
   pretty_print(volume, lines.size(), "fastfloat (32)",
                time_it_ns(lines16, findmax_fastfloat<char16_t, float>, repeat));
-  pretty_print(
-      volume, lines.size(), "fastfloat (32, assume nearest)",
-      time_it_ns(lines16,
-                 findmax_fastfloat_hints<assume_nearest, float, char16_t>,
-                 repeat));
+  pretty_print(volume, lines.size(), "fastfloat (32, assume nearest)",
+               time_it_ns(lines16,
+                          findmax_fastfloat<float, char16_t, assume_nearest>,
+                          repeat));
 }
 
 void fileload(std::string filename) {
@@ -247,14 +269,14 @@ void fileload(std::string filename) {
 // column of gains and losses. The sign is unpredictable, unlike in canada.txt
 // (where it alternates) or mesh.txt (where there is none). Inspired by
 // https://simonwillison.net/2026/Nov/8/sqlite-parse-number-c-vs-rust/
-void process_prices(size_t count) {
+void process_prices(uint32_t count) {
   std::mt19937_64 gen(1234); // fixed seed: the same data on every run
   std::uniform_real_distribution<double> dis(-1e6, 1e6);
   std::vector<std::string> lines;
   lines.reserve(count);
   size_t volume = 0;
   char buffer[64];
-  for (size_t i = 0; i != count; ++i) {
+  for (uint32_t i = 0; i != count; ++i) {
     char *out = buffer;
     int len = std::snprintf(buffer, sizeof(buffer), "%.2f", dis(gen));
 #ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
