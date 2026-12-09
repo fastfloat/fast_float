@@ -270,11 +270,12 @@ void process_prices(size_t count) {
   size_t volume = 0;
   char buffer[64];
   for (size_t i = 0; i != count; ++i) {
-    char* out = buffer;
+    char *out = buffer;
     int len = std::snprintf(buffer, sizeof(buffer), "%.2f", dis(gen));
 #ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
     if (buffer[0] == '-') {
-      --len; ++out;
+      --len;
+      ++out;
     }
 #endif
     lines.emplace_back(out, size_t(len));
