@@ -1,7 +1,3 @@
-
-#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
-
 #if defined(__linux__) || (__APPLE__ && __aarch64__)
 #define USING_COUNTERS
 #endif
@@ -25,27 +21,12 @@
 #include <vector>
 #include <locale.h>
 
+#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+
 #include "fast_float/fast_float.h"
 
-constexpr fast_float::performance_hints unpredictable_sign =
-    fast_float::performance_hints::unpredictable_sign;
-constexpr fast_float::performance_hints assume_nearest =
-    fast_float::performance_hints::assume_round_to_nearest;
-
-template <typename CharT, typename Value>
-Value findmax_fastfloat(std::vector<std::basic_string<CharT>> &s) {
-  Value answer = 0;
-  Value x = 0;
-  for (auto &st : s) {
-    auto [p, ec] = fast_float::from_chars(st.data(), st.data() + st.size(), x);
-
-    if (p == st.data()) {
-      throw std::runtime_error("bug in findmax_fastfloat");
-    }
-    answer = answer > x ? answer : x;
-  }
-  return answer;
-}
+#include "performance_hints.h"
 
 #ifdef USING_COUNTERS
 
