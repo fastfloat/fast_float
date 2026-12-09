@@ -376,7 +376,7 @@ namespace detail {
 template <typename T, typename UC, performance_hints Hints>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
 from_chars_short(UC const *first, UC const *last, T &value,
-                 chars_format const fmt, UC decimal_point,
+                 chars_format const fmt, UC const decimal_point,
                  from_chars_result_t<UC> &answer) noexcept {
   if (!(std::is_same<T, double>::value || std::is_same<T, float>::value) ||
       !std::is_same<UC, char>::value || is_constant_evaluated()) {
@@ -393,7 +393,7 @@ from_chars_short(UC const *first, UC const *last, T &value,
 #endif
                                chars_format::hex)) ||
       is_integer(decimal_point)
-#ifdef FASTFLOAT_ISNOT_CHECKED_BOUNDS
+#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
       || first == last
 #endif
   ) {
@@ -475,7 +475,7 @@ from_chars(UC const *first, UC const *last, T &value,
            chars_format const fmt /*= chars_format::general*/) noexcept {
   if FASTFLOAT_CONSTEXPR17 (detail::has_hint(
                                 Hints, performance_hints::short_numbers)) {
-    from_chars_result_t<UC> answer;
+    from_chars_result_t<UC> answer FASTFLOAT_INDETERMINATE;
     if (detail::from_chars_short<T, UC, Hints>(first, last, value, fmt, UC('.'),
                                                answer)) {
       return answer;
@@ -490,7 +490,7 @@ from_chars_advanced(UC const *first, UC const *last, T &value,
                     parse_options_t<UC> const options) noexcept {
   if FASTFLOAT_CONSTEXPR17 (detail::has_hint(
                                 Hints, performance_hints::short_numbers)) {
-    from_chars_result_t<UC> answer;
+    from_chars_result_t<UC> answer FASTFLOAT_INDETERMINATE;
     if (detail::from_chars_short<T, UC, Hints>(first, last, value,
                                                options.format,
                                                options.decimal_point, answer)) {
@@ -1270,11 +1270,20 @@ from_chars_int_advanced(UC const *first, UC const *last, T &value,
 #endif
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   if (chars_format_t(options.format & chars_format::skip_white_space)) {
-    while ((first != last) && fast_float::is_space(*first)) {
+#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
+    while (first != last && fast_float::is_space(*first)) {
       ++first;
     }
-  }
 #else
+    do {
+      if (fast_float::is_space(*first)) {
+        ++first;
+      } else {
+        break;
+      }
+    } while (first != last);
+#endif
+  }
 #endif
   if (
 #ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
