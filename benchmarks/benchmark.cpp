@@ -26,7 +26,7 @@
 
 #include "fast_float/fast_float.h"
 
-#include "performance_hints.h"
+#include "benchmark_hints.h"
 
 #ifdef USING_COUNTERS
 
