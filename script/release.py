@@ -9,8 +9,8 @@ import io
 import os
 import fileinput
 
-if sys.version_info < (3, 0):
-    sys.stdout.write("Sorry, requires Python 3.x or better\n")
+if sys.version_info < (3, 14):
+    sys.stdout.write("Sorry, requires Python 3.14 or better\n")
     sys.exit(1)
 
 

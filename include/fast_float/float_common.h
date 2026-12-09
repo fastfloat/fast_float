@@ -386,7 +386,7 @@ namespace fast_float {
 using std::bit_cast;
 #else
 template <typename To, typename From>
-fastfloat_inline FASTFLOAT_CONSTEXPR14 To bit_cast(const From &from) {
+fastfloat_inline constexpr To bit_cast(const From &from) {
   // Implementation of std::bit_cast for pre-C++20.
   auto to = To();
   // The cast suppresses a bogus -Wclass-memaccess on GCC.
@@ -452,7 +452,7 @@ struct is_supported_char_type
 // that the (rarely executed) inf/nan path does not bloat the hot parser it is
 // inlined into.
 template <typename UC>
-inline FASTFLOAT_CONSTEXPR14 bool
+inline constexpr bool
 fastfloat_strncasecmp(UC const *actual_mixedcase,
                       UC const *const expected_lowercase,
                       uint_fast8_t const length) noexcept {
@@ -481,7 +481,7 @@ template <typename T> struct span {
 
   constexpr am_digits len() const noexcept { return length; }
 
-  FASTFLOAT_CONSTEXPR14 const T &operator[](am_digits index) const noexcept {
+  constexpr const T &operator[](am_digits index) const noexcept {
     FASTFLOAT_DEBUG_ASSERT(index < length);
     return ptr[index];
   }
@@ -498,7 +498,7 @@ struct value128 {
 };
 
 /* Helper C++14 constexpr generic implementation of leading_zeroes for 64-bit */
-fastfloat_inline FASTFLOAT_CONSTEXPR14 limb_t
+fastfloat_inline constexpr limb_t
 leading_zeroes_generic(uint64_t input_num) noexcept {
   assert(input_num > 0);
   FASTFLOAT_ASSUME(input_num > 0);
@@ -565,8 +565,8 @@ leading_zeroes(uint64_t input_num) noexcept {
 }
 
 /* Helper C++14 constexpr generic implementation of countr_zero for 32-bit */
-fastfloat_inline FASTFLOAT_CONSTEXPR14 limb_t
-countr_zero_generic_32(uint32_t input_num) noexcept {
+fastfloat_inline constexpr limb_t
+countr_zero_generic(uint32_t input_num) noexcept {
   assert(input_num > 0);
   FASTFLOAT_ASSUME(input_num > 0);
   uint_fast16_t last_bit = 0;
@@ -594,9 +594,9 @@ countr_zero_generic_32(uint32_t input_num) noexcept {
 
 /* count trailing zeroes for 32-bit integers */
 fastfloat_inline FASTFLOAT_CONSTEXPR20 limb_t
-countr_zero_32(uint32_t input_num) noexcept {
+countr_zero(uint32_t input_num) noexcept {
   if (is_constant_evaluated()) {
-    return countr_zero_generic_32(input_num);
+    return countr_zero_generic(input_num);
   }
 #ifdef FASTFLOAT_VISUAL_STUDIO
   unsigned long trailing_zero = 0;
@@ -610,14 +610,13 @@ countr_zero_32(uint32_t input_num) noexcept {
 }
 
 /* count trailing zeroes for a non-zero 64-bit integer */
-fastfloat_inline FASTFLOAT_CONSTEXPR20 limb_t
-countr_zero_64(uint64_t input_num) {
+fastfloat_inline FASTFLOAT_CONSTEXPR20 limb_t countr_zero(uint64_t input_num) {
   assert(input_num != 0);
   FASTFLOAT_ASSUME(input_num > 0);
   if (is_constant_evaluated()) {
     uint32_t const low = uint32_t(input_num);
-    return low != 0 ? countr_zero_generic_32(low)
-                    : 32 + countr_zero_generic_32(uint32_t(input_num >> 32));
+    return low != 0 ? countr_zero_generic(low)
+                    : 32 + countr_zero_generic(uint32_t(input_num >> 32));
   }
 #ifdef FASTFLOAT_VISUAL_STUDIO
 #if defined(_M_X64) || defined(_M_ARM64)
@@ -626,8 +625,8 @@ countr_zero_64(uint64_t input_num) {
   return static_cast<limb_t>(trailing_zero);
 #else
   uint32_t const low = uint32_t(input_num);
-  return low != 0 ? countr_zero_32(low)
-                  : 32 + countr_zero_32(uint32_t(input_num >> 32));
+  return low != 0 ? countr_zero(low)
+                  : 32 + countr_zero(uint32_t(input_num >> 32));
 #endif
 #else
   return static_cast<limb_t>(__builtin_ctzll(input_num));
@@ -1603,18 +1602,18 @@ template <typename UC> constexpr bool is_space(UC c) {
 
 #endif
 
-template <typename UC> static constexpr uint64_t int_cmp_zeros() {
+template <typename UC> static constexpr am_mant_t int_cmp_zeros() {
   static_assert((sizeof(UC) == 1) || (sizeof(UC) == 2) || (sizeof(UC) == 4),
                 "Unsupported character size");
   return (sizeof(UC) == 1) ? 0x3030303030303030
          : (sizeof(UC) == 2)
-             ? (uint64_t(UC('0')) << 48 | uint64_t(UC('0')) << 32 |
-                uint64_t(UC('0')) << 16 | UC('0'))
-             : (uint64_t(UC('0')) << 32 | UC('0'));
+             ? (am_mant_t(UC('0')) << 48 | am_mant_t(UC('0')) << 32 |
+                am_mant_t(UC('0')) << 16 | UC('0'))
+             : (am_mant_t(UC('0')) << 32 | UC('0'));
 }
 
-template <typename UC> static constexpr int int_cmp_len() {
-  return sizeof(uint64_t) / sizeof(UC);
+template <typename UC> static constexpr am_digits int_cmp_len() {
+  return sizeof(am_mant_t) / sizeof(UC);
 }
 
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
@@ -1806,13 +1805,13 @@ constexpr chars_format operator^(chars_format lhs, chars_format rhs) noexcept {
                                    static_cast<int_type>(rhs));
 }
 
-fastfloat_inline FASTFLOAT_CONSTEXPR14 chars_format &
-operator&=(chars_format &lhs, chars_format rhs) noexcept {
+fastfloat_inline constexpr chars_format &operator&=(chars_format &lhs,
+                                                    chars_format rhs) noexcept {
   return lhs = (lhs & rhs);
 }
 
-fastfloat_inline FASTFLOAT_CONSTEXPR14 chars_format &
-operator|=(chars_format &lhs, chars_format rhs) noexcept {
+fastfloat_inline constexpr chars_format &operator|=(chars_format &lhs,
+                                                    chars_format rhs) noexcept {
   return lhs = (lhs | rhs);
 }
 
@@ -1838,8 +1837,8 @@ constexpr bool has_hint(performance_hints hints,
 }
 } // namespace detail
 
-fastfloat_inline FASTFLOAT_CONSTEXPR14 chars_format &
-operator^=(chars_format &lhs, chars_format rhs) noexcept {
+fastfloat_inline constexpr chars_format &operator^=(chars_format &lhs,
+                                                    chars_format rhs) noexcept {
   return lhs = (lhs ^ rhs);
 }
 

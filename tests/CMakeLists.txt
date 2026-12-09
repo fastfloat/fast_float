@@ -22,9 +22,6 @@ if (FASTFLOAT_SUPPLEMENTAL_TESTS)
     GIT_TAG origin/main)
 endif()
 
-
-# FetchContent_MakeAvailable() was only introduced in 3.14
-# https://cmake.org/cmake/help/v3.14/release/3.14.html#modules
 if (NOT SYSTEM_DOCTEST)
   FetchContent_MakeAvailable(doctest)
 endif()

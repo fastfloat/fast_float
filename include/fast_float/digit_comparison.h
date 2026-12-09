@@ -37,7 +37,7 @@ constexpr static uint64_t powers_of_ten_uint64[] = {1UL,
 // this algorithm is not even close to optimized, but it has no practical
 // effect on performance: in order to have a faster algorithm, we'd need
 // to slow down performance for faster algorithms, and this is still fast.
-fastfloat_inline FASTFLOAT_CONSTEXPR14 am_pow_t
+fastfloat_inline constexpr am_pow_t
 scientific_exponent(am_mant_t mantissa, am_pow_t exponent) noexcept {
   while (mantissa >= 10000) {
     mantissa /= 10000;
@@ -99,8 +99,8 @@ to_extended_halfway(T const value) noexcept {
 
 // round an extended-precision float to the nearest machine float.
 template <typename T, typename callback>
-fastfloat_inline FASTFLOAT_CONSTEXPR14 void round(adjusted_mantissa &am,
-                                                  callback cb) noexcept {
+fastfloat_inline constexpr void round(adjusted_mantissa &am,
+                                      callback cb) noexcept {
   constexpr am_pow_t mantissa_shift =
       64 - binary_format<T>::mantissa_explicit_bits() - 1;
   if (-am.power2 >= mantissa_shift) {
@@ -134,9 +134,9 @@ fastfloat_inline FASTFLOAT_CONSTEXPR14 void round(adjusted_mantissa &am,
 }
 
 template <typename callback>
-fastfloat_inline FASTFLOAT_CONSTEXPR14 void
-round_nearest_tie_even(adjusted_mantissa &am, am_pow_t shift,
-                       callback cb) noexcept {
+fastfloat_inline constexpr void round_nearest_tie_even(adjusted_mantissa &am,
+                                                       am_pow_t shift,
+                                                       callback cb) noexcept {
   am_mant_t const mask = (shift == 64) ? std::numeric_limits<am_mant_t>::max()
                                        : (am_mant_t(1) << shift) - 1;
   am_mant_t const halfway = (shift == 0) ? 0 : am_mant_t(1) << (shift - 1);
@@ -156,8 +156,8 @@ round_nearest_tie_even(adjusted_mantissa &am, am_pow_t shift,
   am.mantissa += am_mant_t(cb(is_odd, is_halfway, is_above));
 }
 
-fastfloat_inline FASTFLOAT_CONSTEXPR14 void
-round_down(adjusted_mantissa &am, am_pow_t shift) noexcept {
+fastfloat_inline constexpr void round_down(adjusted_mantissa &am,
+                                           am_pow_t shift) noexcept {
   if (shift == 64) {
     am.mantissa = 0;
   } else {
@@ -245,9 +245,9 @@ parse_8_digits(UC const *&p, limb &value, am_digits &counter,
 }
 
 template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR14 void
-parse_4_digits(UC const *&p, limb &value, am_digits &counter,
-               am_digits &count) noexcept {
+fastfloat_inline constexpr void parse_4_digits(UC const *&p, limb &value,
+                                               am_digits &counter,
+                                               am_digits &count) noexcept {
   value = value * 10000 + parse_4_digits(read_to_uint<uint32_t>(p));
   p += 4;
   counter += 4;
@@ -255,9 +255,9 @@ parse_4_digits(UC const *&p, limb &value, am_digits &counter,
 }
 
 template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR14 void
-parse_1_digit(UC const *&p, limb &value, am_digits &counter,
-              am_digits &count) noexcept {
+fastfloat_inline constexpr void parse_1_digit(UC const *&p, limb &value,
+                                              am_digits &counter,
+                                              am_digits &count) noexcept {
   value = value * 10 + limb(*p - UC('0'));
   ++p;
   ++counter;

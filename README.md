@@ -28,19 +28,21 @@
 
 ---
 
-### ⚙️ New Configuration Macros
+### ⚙️ New Configuration Options
 
-Introduced new optional macros to minimize overhead when certain parsing features are not required:
+Introduced new options to minimize overhead when certain parsing features are not required:
 
 * **`FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN`**
-  Restricts parsing to **positive C-style numbers only** — no sign characters, no `INF`, `INFINITY`, or `NaN` and no additional options like skip white spaces or support for Fortran/JSON/JS.
+  Restricts parsing to **positive C-style numbers only** — no sign characters, no `INF`, `INFINITY`, or `NaN` and no additional options like skip white spaces or support for Fortran/JSON/JS: significantly reduces code size, branches, cache pressure, improve performance.
 
 * **`performance_hints::assume_round_to_nearest`**
-  Assumes that only the **IEEE 754 “round-to-nearest”** rounding mode is needed: removing crutches.
+  Assumes that only the **IEEE 754 “round-to-nearest”** rounding mode is needed: removing crutches and increase performance. (now integrated to the base fast_float)
 
 * **`FASTFLOAT_ISNOT_CHECKED_BOUNDS`**
   Disables bounds checking for input ranges that are assumed to be valid.
-  This option is very usefull if you use library as **internal lightweight parser** — this reduces branching and improves performance.
+  This option is very usefull if you use library as **internal lightweight parser**: slightly reduces branching and improves performance.
+  
+### 🧩 Many New Features
 
 * **`FASTFLOAT_ASSUME`**
   Provides a portable abstraction for the compiler’s `[[assume]]` analogue intrinsic.
@@ -52,7 +54,7 @@ Introduced new optional macros to minimize overhead when certain parsing feature
   Automatically uses std::bit_cast if available to reduce code size and speed up.
 
 * **`FASTFLOAT_X86_SIMD`**
-  Automatically uses reworking SSE parsing algorithms to improve performance on x86 machines. And hardware level also can be set manually by user.
+  Automatically uses reworking SSE parsing algorithms (up to SSE4.2) to improve performance on x86 machines. And hardware level also can be set manually by user (this very useful on MSVC because there is only SSE2 or AVX options available).
 
 * **`FASTFLOAT_USE_SIMD`**
   Can be set to 0 for completely disable manually optimized SIMD paths and use compiler + linker (LTO) to give the best possible result automatically.
@@ -74,6 +76,7 @@ Introduced new optional macros to minimize overhead when certain parsing feature
 * Properly use FASTFLOAT_SIMD_DISABLE_WARNINGS and FASTFLOAT_SIMD_RESTORE_WARNINGS only for instructions that allow unaligned loads.
 * Many small cleanups, fixes and improvements.
 * Added many comments about functionality and realization details.
+* Remove C++11 support and prior C++14 as the minimal supported.
 
 ---
 
@@ -95,9 +98,8 @@ in all supported formats with macros `FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NA
 and improve performance. You also can use macros `FASTFLOAT_ISNOT_CHECKED_BOUNDS` if your code already checks bounds;
 it's very likely because all parsers need to check the first character by itself before parsing. Additionally, you can use performance hint
  `performance_hints::assume_round_to_nearest` if you only need `FE_TONEAREST` rounding mode in the parsing; this option
-also improves performance a bit and reduces code size. In the high-performance example, I also use the [fmtlib](https://github.com/fmtlib/fmt) and [Zmij](https://github.com/vitaut/zmij)(now it's a part of fmtlib), which also
-supports all C++ standards since C++11. I also recommend using `string_view` everywhere if it's possible; it's available
-since C++17, and if you want maximum performance, use the latest compiler with the latest C++ with maximum optimization (I use C++23 and some from C++26):
+also improves performance a bit and reduces code size. In the high-performance example, I also use the [fmtlib](https://github.com/fmtlib/fmt) and [Zmij](https://github.com/vitaut/zmij)(now it's a part of fmtlib). I also recommend using `string_view` everywhere if it's possible; it's available
+since C++17, and if you want maximum performance, use the latest compiler with the latest C++ with maximum optimization (I use C++23 and some from C++26 and C++29):
 ```
 -std=c++23 -O3 -DNDEBUG + LTO
 ```
@@ -130,7 +132,7 @@ comparable number-parsing functions from existing C++ standard libraries.
 
 Specifically, `fast_float` provides the following two functions to parse
 floating-point numbers with a C++17-like syntax (the library itself only
-requires C++11):
+requires C++14):
 
 ```C++
 from_chars_result from_chars(char const *first, char const *last, float &value, ...);

@@ -57,25 +57,25 @@ template <limb_t size> struct stackvec {
     FASTFLOAT_ASSERT(try_extend(s));
   }
 
-  FASTFLOAT_CONSTEXPR14 limb &operator[](limb_t index) noexcept {
+  constexpr limb &operator[](limb_t index) noexcept {
     FASTFLOAT_DEBUG_ASSERT(index < length);
     return data[index];
   }
 
-  FASTFLOAT_CONSTEXPR14 const limb &operator[](limb_t index) const noexcept {
+  constexpr const limb &operator[](limb_t index) const noexcept {
     FASTFLOAT_DEBUG_ASSERT(index < length);
     return data[index];
   }
 
   // index from the end of the container
-  FASTFLOAT_CONSTEXPR14 const limb &rindex(limb_t index) const noexcept {
+  constexpr const limb &rindex(limb_t index) const noexcept {
     FASTFLOAT_DEBUG_ASSERT(index < length);
     auto rindex = length - index - 1;
     return data[rindex];
   }
 
   // set the length, without bounds checking.
-  FASTFLOAT_CONSTEXPR14 void set_len(limb_t len) noexcept { length = len; }
+  constexpr void set_len(limb_t len) noexcept { length = len; }
 
   constexpr limb_t len() const noexcept { return length; }
 
@@ -84,13 +84,13 @@ template <limb_t size> struct stackvec {
   constexpr limb_t capacity() const noexcept { return size; }
 
   // append item to vector, without bounds checking
-  FASTFLOAT_CONSTEXPR14 void push_unchecked(limb value) noexcept {
+  constexpr void push_unchecked(limb value) noexcept {
     data[length] = value;
     ++length;
   }
 
   // append item to vector, returning if item was added
-  FASTFLOAT_CONSTEXPR14 bool try_push(limb value) noexcept {
+  constexpr bool try_push(limb value) noexcept {
     if (len() < capacity()) {
       push_unchecked(value);
       return true;
@@ -143,7 +143,7 @@ template <limb_t size> struct stackvec {
   // check if any limbs are non-zero after the given index.
   // this needs to be done in reverse order, since the index
   // is relative to the most significant limbs.
-  FASTFLOAT_CONSTEXPR14 bool nonzero(limb_t index) const noexcept {
+  constexpr bool nonzero(limb_t index) const noexcept {
     while (index < len()) {
       if (rindex(index) != 0) {
         return true;
@@ -154,15 +154,14 @@ template <limb_t size> struct stackvec {
   }
 
   // normalize the big integer, so most-significant zero limbs are removed.
-  FASTFLOAT_CONSTEXPR14 void normalize() noexcept {
+  constexpr void normalize() noexcept {
     while (len() > 0 && rindex(0) == 0) {
       --length;
     }
   }
 };
 
-fastfloat_inline FASTFLOAT_CONSTEXPR14 uint64_t
-empty_hi64(bool &truncated) noexcept {
+fastfloat_inline constexpr uint64_t empty_hi64(bool &truncated) noexcept {
   truncated = false;
   return 0;
 }

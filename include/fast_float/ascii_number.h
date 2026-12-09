@@ -91,7 +91,7 @@ fastfloat_inline
 #elif FASTFLOAT_X86_SIMD
     __m128i
 #endif
-    load_16_bytes(const B *bytes) {
+    load_16_bytes(const B *bytes) noexcept {
   FASTFLOAT_SIMD_DISABLE_WARNINGS
   // 16 bytes with unaligned SIMD instruction -> all fine.
   return
@@ -107,7 +107,7 @@ fastfloat_inline
 
 #if FASTFLOAT_X86_SIMD
 
-fastfloat_inline uint64_t read(__m128i const data) {
+fastfloat_inline uint64_t read(__m128i const data) noexcept {
 #if FASTFLOAT_64BIT
   return static_cast<uint64_t>(_mm_cvtsi128_si64(data));
 #else
@@ -118,23 +118,23 @@ fastfloat_inline uint64_t read(__m128i const data) {
 #endif
 }
 
-fastfloat_inline uint64_t simd_read8(__m128i const data) {
+fastfloat_inline uint64_t simd_read8(__m128i const data) noexcept {
   // _mm_packus_epi16 is SSE2, converts 8×u16 → 8×u8
   return read(_mm_packus_epi16(data, data));
 }
 
-fastfloat_inline uint64_t simd_read8(char16_t const *chars) {
+fastfloat_inline uint64_t simd_read8(char16_t const *chars) noexcept {
   return simd_read8(load_16_bytes(chars));
 }
 
 #elif FASTFLOAT_ARM_NEON
 
-fastfloat_inline uint64_t simd_read8(uint16x8_t const &data) {
+fastfloat_inline uint64_t simd_read8(uint16x8_t const &data) noexcept {
   uint8x8_t utf8_packed = vmovn_u16(data);
   return vget_lane_u64(vreinterpret_u64_u8(utf8_packed), 0);
 }
 
-fastfloat_inline uint64_t simd_read8(char16_t const *chars) {
+fastfloat_inline uint64_t simd_read8(char16_t const *chars) noexcept {
   return simd_read8(load_16_bytes(chars));
 }
 
@@ -154,8 +154,7 @@ uint64_t simd_read8(UC const *) {
 }
 
 // credit  @aqrit
-fastfloat_inline FASTFLOAT_CONSTEXPR14 uint32_t
-parse_8_digits(uint64_t val) noexcept {
+fastfloat_inline constexpr uint32_t parse_8_digits(uint64_t val) noexcept {
   uint64_t const mask = 0x000000FF000000FF;
   uint64_t const mul1 = 0x000F424000000064; // 100 + (1000000ULL << 32)
   uint64_t const mul2 = 0x0000271000000001; // 1 + (10000ULL << 32)
@@ -167,7 +166,7 @@ parse_8_digits(uint64_t val) noexcept {
 
 // Same as parse_8_digits(uint64_t), but each byte already holds the value of
 // its digit (0..9) instead of its ASCII code. Zero bytes act as leading zeros.
-fastfloat_inline FASTFLOAT_CONSTEXPR14 uint32_t
+fastfloat_inline constexpr uint32_t
 parse_8_digit_values(uint64_t val) noexcept {
   uint64_t const mask = 0x000000FF000000FF;
   uint64_t const mul1 = 0x000F424000000064; // 100 + (1000000ULL << 32)
@@ -197,8 +196,7 @@ fastfloat_inline constexpr bool is_made_of_4_digits(uint32_t val) noexcept {
   return !((((val + 0x46464646) | (val - 0x30303030)) & 0x80808080));
 }
 
-fastfloat_inline FASTFLOAT_CONSTEXPR14 uint32_t
-parse_4_digits(uint32_t val) noexcept {
+fastfloat_inline constexpr uint32_t parse_4_digits(uint32_t val) noexcept {
   val -= 0x30303030;
   val = (val * 10) + (val >> 8);
   return (((val & 0x00FF00FF) * 0x00640001) >> 16) & 0xFFFF;
@@ -328,7 +326,7 @@ fastfloat_inline __m128i convert_4x4_to_16_digits(__m128i data) noexcept {
 }
 
 // credit @hedgehoginthecpp
-fastfloat_inline uint64_t parse_16_digits(__m128i data) {
+fastfloat_inline uint64_t parse_16_digits(__m128i data) noexcept {
   const __m128i digits = convert_4x4_to_16_digits(parse_4x4_digits(data));
 #if FASTFLOAT_X86_SIMD >= 41
   // SSE4.1: extract the two 32-bit values directly.
@@ -395,7 +393,8 @@ fastfloat_inline bool parse_if_16_digits(char const *chars,
 // Parse ASCII digits until significant numbers produces 19 digits output.
 // The caller must guarantee that all characters are digits.
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-parse_digits_until_19(char const *&p, char const *pend, am_mant_t &mantissa) {
+parse_digits_until_19(char const *&p, char const *pend,
+                      am_mant_t &mantissa) noexcept {
   FASTFLOAT_ASSUME(mantissa < 100);
 #if FASTFLOAT_X86_SIMD >= 31 // TODO fix me
   if (!is_constant_evaluated()) {
@@ -504,7 +503,7 @@ template <typename UC>
 template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
 #endif
 // dummy for compiler
-constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) {
+constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
 
@@ -569,7 +568,7 @@ loop_parse_if_digits(char const *&p, char const *const pend,
   }
 }
 
-enum class parse_error : uint_fast8_t {
+enum class parse_error : uint8_t {
   no_error,
   // A sign must be followed by an integer or dot.
   missing_integer_or_dot_after_sign,
@@ -619,7 +618,7 @@ using parsed_number_string = parsed_number_string_t<char>;
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC> &
 report_parse_error(parsed_number_string_t<UC> &answer, UC const *p,
-                   parse_error error) noexcept {
+                   parse_error const error) noexcept {
   answer.invalid = true;
   answer.lastmatch = p;
   answer.error = error;
@@ -1122,7 +1121,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
 
       uint32_t const magic =
           ((digits + 0x46464646u) | (digits - 0x30303030u)) & 0x80808080u;
-      auto const tz = countr_zero_32(magic); // 7, 15, 23, 31, or 32
+      auto const tz = countr_zero(magic); // 7, 15, 23, 31, or 32
       auto nd = static_cast<am_digits>(tz >> 3);
       nd = nd < len ? nd : len;
 #ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
@@ -1220,12 +1219,12 @@ parse_int_string(UC const *p, UC const *pend, T &value,
       // the trailing-zero count looks at. With 0 to 7 digits, every digit
       // count then takes the same instructions: no loop to mispredict.
       // Prior work: simdjson (PR 3079) and jsonifier (str_to_i.hpp).
-      uint64_t const val = read_to_uint<uint64_t>(p);
-      uint64_t const non_digits =
+      am_mant_t const val = read_to_uint<am_mant_t>(p);
+      am_mant_t const non_digits =
           ((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
           0x8080808080808080;
       if (non_digits != 0) {
-        uint32_t const n = uint32_t(countr_zero_64(non_digits)) >> 3;
+        auto const n = static_cast<am_digits>(countr_zero(non_digits)) >> 3;
         if (n != 0) {
           // The digit bytes are 0..9 after the subtraction; shifting them to
           // the top discards the other bytes and shifts in leading zeros.
@@ -1298,9 +1297,9 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     // the single band where d == dmax the value straddles 2^64 at most once,
     // and a single threshold separates wrapped from non-wrapped values. A
     // leading digit above dmax always overflows; below dmax always fits.
-    uint64_t const ms = min_safe_u64(options.base);
-    uint64_t const dmax = std::numeric_limits<uint64_t>::max() / ms;
-    uint64_t const lead = ch_to_digit(*start_digits);
+    auto const ms = min_safe_u64(options.base);
+    auto const dmax = std::numeric_limits<uint64_t>::max() / ms;
+    auto const lead = ch_to_digit(*start_digits);
     if (lead > dmax || (lead == dmax && i < dmax * ms)) {
       answer.ec = std::errc::result_out_of_range;
       return answer;

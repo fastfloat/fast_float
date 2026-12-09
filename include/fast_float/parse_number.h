@@ -21,10 +21,9 @@ namespace detail {
  * strings a null-free and fixed.
  **/
 template <typename T, typename UC>
-fastfloat_noinline from_chars_result_t<UC>
-    FASTFLOAT_CONSTEXPR14 parse_infnan(UC const *first, UC const *const last,
-                                       T &value,
-                                       const chars_format fmt) noexcept {
+fastfloat_noinline from_chars_result_t<UC> constexpr parse_infnan(
+    UC const *first, UC const *const last, T &value,
+    const chars_format fmt) noexcept {
   FASTFLOAT_ASSUME(first < last); // so dereference without checks
   from_chars_result_t<UC> answer;
   answer.ptr = first;
@@ -615,8 +614,7 @@ from_chars_float_javascript(UC const *first, UC const *last, T &value,
 
 namespace detail {
 // Value of a hexadecimal digit, or a value of at least 16 if c is not one.
-template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR14 uint32_t hex_digit(UC c) {
+template <typename UC> fastfloat_inline constexpr uint32_t hex_digit(UC c) {
   if (is_constant_evaluated()) {
     // The lookup table cannot be read in a constant expression. Any code unit
     // (signed or not, of any width) maps to a distinct unsigned value, and
@@ -638,8 +636,8 @@ fastfloat_inline FASTFLOAT_CONSTEXPR14 uint32_t hex_digit(UC c) {
 // Parses 8 hexadecimal digits given as 8 bytes, the first digit in the least
 // significant byte (see read8_to_u64). Returns false, leaving out untouched,
 // if one of the bytes is not a hexadecimal digit.
-fastfloat_inline FASTFLOAT_CONSTEXPR14 bool
-parse_8_hex_digits(uint64_t v, uint32_t &out) noexcept {
+fastfloat_inline constexpr bool parse_8_hex_digits(uint64_t v,
+                                                   uint32_t &out) noexcept {
   // For a byte x < 0x80, (x + 0x80 - lo) has its high bit set if x >= lo and
   // (x + 0x7f - hi) has its high bit set if x > hi, and no carry leaves the
   // byte. A byte x >= 0x80 never passes either test (both sums have their
@@ -672,7 +670,7 @@ parse_8_hex_digits(uint64_t v, uint32_t &out) noexcept {
 // exponent; in the fraction, each digit kept subtracts 4. A dropped nonzero
 // digit sets sticky.
 template <bool fraction>
-fastfloat_inline FASTFLOAT_CONSTEXPR14 void
+fastfloat_inline constexpr void
 add_hex_digit(am_digits digit, am_mant_t &mantissa, am_pow_t &exponent,
               bool &sticky) noexcept {
   if ((mantissa >> 60) == 0) {
