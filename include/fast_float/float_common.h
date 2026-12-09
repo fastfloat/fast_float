@@ -500,8 +500,7 @@ struct value128 {
 /* Helper C++14 constexpr generic implementation of leading_zeroes for 64-bit */
 fastfloat_inline constexpr limb_t
 leading_zeroes_generic(uint64_t input_num) noexcept {
-  assert(input_num > 0);
-  FASTFLOAT_ASSUME(input_num > 0);
+  FASTFLOAT_ASSUME(input_num != 0);
   uint_fast32_t last_bit = 0;
   if (input_num & uint64_t(0xffffffff00000000)) {
     input_num >>= 32;
@@ -532,8 +531,7 @@ leading_zeroes_generic(uint64_t input_num) noexcept {
 /* result might be undefined when input_num is zero */
 fastfloat_inline FASTFLOAT_CONSTEXPR20 limb_t
 leading_zeroes(uint64_t input_num) noexcept {
-  assert(input_num > 0);
-  FASTFLOAT_ASSUME(input_num > 0);
+  FASTFLOAT_ASSUME(input_num != 0);
   if (is_constant_evaluated()) {
     return leading_zeroes_generic(input_num);
   }
@@ -567,8 +565,7 @@ leading_zeroes(uint64_t input_num) noexcept {
 /* Helper C++14 constexpr generic implementation of countr_zero for 32-bit */
 fastfloat_inline constexpr limb_t
 countr_zero_generic(uint32_t input_num) noexcept {
-  assert(input_num > 0);
-  FASTFLOAT_ASSUME(input_num > 0);
+  FASTFLOAT_ASSUME(input_num != 0);
   uint_fast16_t last_bit = 0;
   if (!(input_num & 0x0000FFFF)) {
     input_num >>= 16;
@@ -611,8 +608,7 @@ countr_zero(uint32_t input_num) noexcept {
 
 /* count trailing zeroes for a non-zero 64-bit integer */
 fastfloat_inline FASTFLOAT_CONSTEXPR20 limb_t countr_zero(uint64_t input_num) {
-  assert(input_num != 0);
-  FASTFLOAT_ASSUME(input_num > 0);
+  FASTFLOAT_ASSUME(input_num != 0);
   if (is_constant_evaluated()) {
     uint32_t const low = uint32_t(input_num);
     return low != 0 ? countr_zero_generic(low)

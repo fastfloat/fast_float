@@ -112,10 +112,12 @@
 #endif
 
 // C++23 attribute assume()
-#ifdef FASTFLOAT_HAS_CPP_ATTRIBUTE(assume) && !defined(__GNUC__)
-#define FASTFLOAT_ASSUME(expr) [[assume(expr)]]
+#ifdef FASTFLOAT_HAS_CPP_ATTRIBUTE(assume)
+#define FASTFLOAT_ASSUME(expr)                                                 \
+  assert(expr);                                                                \
+  [[assume(expr)]]
 #else
-#define FASTFLOAT_ASSUME(expr)
+#define FASTFLOAT_ASSUME(expr) assert(expr)
 #endif
 
 // C++ 20 attribute no_unique_address
