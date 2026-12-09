@@ -84,7 +84,14 @@ read_to_uint(UC const *chars) noexcept {
 #if FASTFLOAT_USE_SIMD
 
 // Load 16 bytes unaligned to SIMD register.
-template <typename B> fastfloat_inline auto load_16_bytes(const B *bytes) {
+template <typename B>
+fastfloat_inline
+#if FASTFLOAT_ARM_NEON
+    uint16x8_t
+#elif FASTFLOAT_X86_SIMD
+    __m128i
+#endif
+    load_16_bytes(const B *bytes) {
   FASTFLOAT_SIMD_DISABLE_WARNINGS
   // 16 bytes with unaligned SIMD instruction -> all fine.
   return
