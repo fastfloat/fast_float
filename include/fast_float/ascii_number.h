@@ -660,8 +660,8 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
     ::memcpy(&lo, p, 4);
     ::memcpy(&hi, pend - 4, 4); // overlaps lo when n < 8
 #if FASTFLOAT_IS_BIG_ENDIAN == 1
-    lo = byteswap_32(lo);
-    hi = byteswap_32(hi);
+    lo = byteswap(lo);
+    hi = byteswap(hi);
 #endif
     w = uint64_t(lo) | (uint64_t(hi) << (8 * (n - 4)));
   } else {
