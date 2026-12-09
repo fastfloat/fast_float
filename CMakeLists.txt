@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 3.14)
-
+# Old legacy supported
+cmake_minimum_required(VERSION 3.31 FATAL_ERROR)
 
 project(fast_float VERSION 8.6.1 LANGUAGES CXX)
 set(FASTFLOAT_CXX_STANDARD 11 CACHE STRING "the C++ standard to use for fastfloat")

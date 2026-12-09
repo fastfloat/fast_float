@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.30)
+# Old legacy supported
+cmake_minimum_required(VERSION 3.31 FATAL_ERROR)
 
 include(FetchContent)
 

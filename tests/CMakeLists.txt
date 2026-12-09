@@ -1,6 +1,5 @@
-# FetchContent requires cmake >=3.11
-# see https://cmake.org/cmake/help/v3.11/module/FetchContent.html
-cmake_minimum_required(VERSION 3.11 FATAL_ERROR)
+# Old legacy supported
+cmake_minimum_required(VERSION 3.31 FATAL_ERROR)
 
 include(FetchContent)
 
