@@ -996,6 +996,7 @@ binary_format<std::float16_t>::max_exponent_fast_path() {
   return 4;
 }
 
+template <>
 inline constexpr std::float16_t
 binary_format<std::float16_t>::signed_exact_power_of_ten(am_pow_t power,
                                                          bool negative) {
