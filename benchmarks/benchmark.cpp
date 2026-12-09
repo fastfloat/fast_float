@@ -1,6 +1,5 @@
 
 #define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-#define FASTFLOAT_ROUNDS_TO_NEAREST
 #define FASTFLOAT_ISNOT_CHECKED_BOUNDS
 
 #if defined(__linux__) || (__APPLE__ && __aarch64__)
@@ -292,13 +291,6 @@ int main(int argc, char **argv) {
 #ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   std::cout << "# FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN is enabled"
             << std::endl;
-#endif
-#ifdef FASTFLOAT_TABLE_HACK_CHAR_DIGIT_LUT_DISABLED
-  std::cout << "# FASTFLOAT_TABLE_HACK_CHAR_DIGIT_LUT_DISABLED is enabled"
-            << std::endl;
-#endif
-#ifdef FASTFLOAT_ROUNDS_TO_NEAREST
-  std::cout << "# FASTFLOAT_ROUNDS_TO_NEAREST is enabled" << std::endl;
 #endif
 #ifdef FASTFLOAT_ISNOT_CHECKED_BOUNDS
   std::cout << "# FASTFLOAT_ISNOT_CHECKED_BOUNDS is enabled" << std::endl;

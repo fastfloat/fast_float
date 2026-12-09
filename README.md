@@ -35,8 +35,8 @@ Introduced new optional macros to minimize overhead when certain parsing feature
 * **`FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN`**
   Restricts parsing to **positive C-style numbers only** — no sign characters, no `INF`, `INFINITY`, or `NaN` and no additional options like skip white spaces or support for Fortran/JSON/JS.
 
-* **`FASTFLOAT_ROUNDS_TO_NEAREST`**
-  Assumes that only the **IEEE 754 “round-to-nearest”** rounding mode is needed, removing crutches and support code for other modes.
+* **`performance_hints::assume_round_to_nearest`**
+  Assumes that only the **IEEE 754 “round-to-nearest”** rounding mode is needed: removing crutches.
 
 * **`FASTFLOAT_ISNOT_CHECKED_BOUNDS`**
   Disables bounds checking for input ranges that are assumed to be valid.
@@ -93,8 +93,8 @@ There is a really common use case in mathematical and other abstract syntax tree
 the sign and all other symbols before any number by itself. In this case you can use fastfloat to only parse positive numbers
 in all supported formats with macros `FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN`, which significantly reduce the code size
 and improve performance. You also can use macros `FASTFLOAT_ISNOT_CHECKED_BOUNDS` if your code already checks bounds;
-it's very likely because all parsers need to check the first character by itself before parsing. Additionally, you can use
-macros `FASTFLOAT_ROUNDS_TO_NEAREST` if you only need `FE_TONEAREST` rounding mode in the parsing; this option
+it's very likely because all parsers need to check the first character by itself before parsing. Additionally, you can use performance hint
+ `performance_hints::assume_round_to_nearest` if you only need `FE_TONEAREST` rounding mode in the parsing; this option
 also improves performance a bit and reduces code size. In the high-performance example, I also use the [fmtlib](https://github.com/fmtlib/fmt) and [Zmij](https://github.com/vitaut/zmij)(now it's a part of fmtlib), which also
 supports all C++ standards since C++11. I also recommend using `string_view` everywhere if it's possible; it's available
 since C++17, and if you want maximum performance, use the latest compiler with the latest C++ with maximum optimization (I use C++23 and some from C++26):
@@ -104,7 +104,6 @@ since C++17, and if you want maximum performance, use the latest compiler with t
 ```C++
 #define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
 #define FASTFLOAT_ISNOT_CHECKED_BOUNDS
-#define FASTFLOAT_ROUNDS_TO_NEAREST
 #include "fast_float/fast_float.h"
 #include "fmt/core.h"
 #include <string_view>
@@ -112,7 +111,7 @@ since C++17, and if you want maximum performance, use the latest compiler with t
 int main() {
   std::string_view input = "23.14069263277926900572";
   double result;
-  if (!fast_float::from_chars(input.data(), input.data() + input.size(), result) || (result != 23.14069263277927 /*properly rounded value */)) {
+  if (!fast_float::from_chars<fast_float::performance_hints::assume_round_to_nearest>(input.data(), input.data() + input.size(), result) || (result != 23.14069263277927 /*properly rounded value */)) {
     fmt::print(stderr, "parsing failure!\n    the number {}.", result);
     return 1;
   }
