@@ -171,8 +171,8 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 skip_zeros(UC const *&first, UC const *last) noexcept {
   if (!is_constant_evaluated()) {
     while (std::distance(first, last) >= int_cmp_len<UC>()) {
-      uint64_t val;
-      std::memcpy(&val, first, sizeof(uint64_t));
+      am_mant_t val;
+      std::memcpy(&val, first, sizeof(am_mant_t));
       if (val != int_cmp_zeros<UC>()) {
         break;
       }

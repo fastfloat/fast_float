@@ -67,7 +67,7 @@
 // C++17 inline variables
 #if defined(__cpp_inline_variables) && __cpp_inline_variables >= 201606L
 #define FASTFLOAT_INLINE_VARIABLE inline constexpr
-#elif __cplusplus >= 201703L
+#elif FASTFLOAT_CPLUSPLUS >= 201703L
 #define FASTFLOAT_INLINE_VARIABLE inline constexpr
 #elif defined(_MSC_VER) && _MSC_VER >= 1912 && _MSVC_LANG >= 201703L
 #define FASTFLOAT_INLINE_VARIABLE inline constexpr
@@ -113,17 +113,15 @@
 #define FASTFLOAT_HAS_BYTESWAP 0
 #endif
 
-#ifdef FASTFLOAT_ASSUME
-// Use the provided definition.
-#elif FASTFLOAT_HAS_CPP_ATTRIBUTE(assume) && !defined(__GNUC__)
+// C++20 [[assume(...)]]
+#ifdef FASTFLOAT_HAS_CPP_ATTRIBUTE(assume) && !defined(__GNUC__)
 #define FASTFLOAT_ASSUME(expr) [[assume(expr)]]
 #else
 #define FASTFLOAT_ASSUME(expr)
 #endif
 
-#ifdef FASTFLOAT_NO_UNIQUE_ADDRESS
-// Use the provided definition.
-#elif FASTFLOAT_HAS_CPP_ATTRIBUTE(no_unique_address)
+// C++20 [[no_unique_address]]
+#ifdef FASTFLOAT_HAS_CPP_ATTRIBUTE(no_unique_address)
 #define FASTFLOAT_NO_UNIQUE_ADDRESS [[no_unique_address]]
 // VS2019 v16.10 and later except clang-cl (https://reviews.llvm.org/D110485).
 #elif defined(_MSC_VER) && _MSC_VER >= 1929 && !defined(__clang__)

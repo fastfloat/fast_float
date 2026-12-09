@@ -11,7 +11,7 @@
 #include "float_common.h"
 
 #if FASTFLOAT_X86_SIMD
-#include <immintrin.h>
+#include <nmmintrin.h> // SSE4.2
 #elif FASTFLOAT_ARM_NEON
 #include <arm_neon.h>
 #endif
