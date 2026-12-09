@@ -27,6 +27,9 @@
 
 #include "fast_float/fast_float.h"
 
+using unpredictable_sign = fast_float::performance_hints::unpredictable_sign;
+using assume_nearest = fast_float::performance_hints::assume_round_to_nearest;
+
 template <typename CharT, typename Value>
 Value findmax_fastfloat(std::vector<std::basic_string<CharT>> &s) {
   Value answer = 0;

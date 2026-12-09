@@ -22,10 +22,8 @@ double findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s) {
   return answer;
 }
 
-constexpr fast_float::performance_hints unpredictable_sign =
-    fast_float::performance_hints::unpredictable_sign;
-constexpr fast_float::performance_hints assume_nearest =
-    fast_float::performance_hints::assume_round_to_nearest;
+using unpredictable_sign = fast_float::performance_hints::unpredictable_sign;
+using assume_nearest = fast_float::performance_hints::assume_round_to_nearest;
 
 template double findmax_fastfloat_hints<unpredictable_sign, double, char>(
     std::vector<std::string> &);
