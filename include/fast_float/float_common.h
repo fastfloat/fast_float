@@ -1608,7 +1608,7 @@ template <typename UC> static constexpr am_mant_t int_cmp_zeros() {
              : (am_mant_t(UC('0')) << 32 | UC('0'));
 }
 
-template <typename UC> static constexpr am_digits int_cmp_len() {
+template <typename UC> static constexpr am_bits_t int_cmp_len() {
   return sizeof(am_mant_t) / sizeof(UC);
 }
 
