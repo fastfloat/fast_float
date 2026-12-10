@@ -225,18 +225,20 @@ void process(std::vector<std::string> &lines, size_t volume) {
   pretty_print(
       volume, lines.size(), "fastfloat (64, unpredictable sign)",
       time_it_ns(lines16,
-                 findmax_fastfloat<double, char16_t, unpredictable_sign>,
+                 findmax_fastfloat_hints<unpredictable_sign, double, char16_t>,
                  repeat));
-  pretty_print(volume, lines.size(), "fastfloat (64, assume nearest)",
-               time_it_ns(lines16,
-                          findmax_fastfloat<double, char16_t, assume_nearest>,
-                          repeat));
+  pretty_print(
+      volume, lines.size(), "fastfloat (64, assume nearest)",
+      time_it_ns(lines16,
+                 findmax_fastfloat_hints<assume_nearest, double, char16_t>,
+                 repeat));
   pretty_print(volume, lines.size(), "fastfloat (32)",
                time_it_ns(lines16, findmax_fastfloat<char16_t, float>, repeat));
-  pretty_print(volume, lines.size(), "fastfloat (32, assume nearest)",
-               time_it_ns(lines16,
-                          findmax_fastfloat<float, char16_t, assume_nearest>,
-                          repeat));
+  pretty_print(
+      volume, lines.size(), "fastfloat (32, assume nearest)",
+      time_it_ns(lines16,
+                 findmax_fastfloat_hints<assume_nearest, float, char16_t>,
+                 repeat));
 }
 
 void fileload(std::string filename) {
