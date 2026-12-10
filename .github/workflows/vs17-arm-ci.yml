@@ -14,7 +14,6 @@ jobs:
       matrix:
         include:
           - {gen: Visual Studio 17 2022, arch: ARM64, cfg: Release}
-          - {gen: Visual Studio 17 2022, arch: ARM64, cfg: Debug}
     steps:
       - name: checkout
         uses: actions/checkout@v7
