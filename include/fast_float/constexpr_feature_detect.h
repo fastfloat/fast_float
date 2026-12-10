@@ -112,7 +112,7 @@
 #endif
 
 // C++23 attribute assume()
-#ifdef FASTFLOAT_HAS_CPP_ATTRIBUTE(assume)
+#if FASTFLOAT_HAS_CPP_ATTRIBUTE(assume)
 #define FASTFLOAT_ASSUME(expr)                                                 \
   assert(expr);                                                                \
   [[assume(expr)]]
@@ -121,7 +121,7 @@
 #endif
 
 // C++ 20 attribute no_unique_address
-#ifdef FASTFLOAT_HAS_CPP_ATTRIBUTE(no_unique_address)
+#if FASTFLOAT_HAS_CPP_ATTRIBUTE(no_unique_address)
 #define FASTFLOAT_NO_UNIQUE_ADDRESS [[no_unique_address]]
 // VS2019 v16.10 and later except clang-cl (https://reviews.llvm.org/D110485).
 #elif defined(_MSC_VER) && _MSC_VER >= 1929 && !defined(__clang__)
