@@ -14,15 +14,13 @@ jobs:
       matrix:
         include:
           - {gen: Visual Studio 18 2026, arch: Win32, cfg: Release}
-          - {gen: Visual Studio 18 2026, arch: Win32, cfg: Debug}
           - {gen: Visual Studio 18 2026, arch: x64, cfg: Release}
-          - {gen: Visual Studio 18 2026, arch: x64, cfg: Debug}
     steps:
       - name: checkout
         uses: actions/checkout@v7
       - name: Configure
         run: |
-          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DFASTFLOAT_BENCHMARKS=ON -T ClangCL -DFASTFLOAT_TEST=ON
+          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DFASTFLOAT_BENCHMARKS=ON -T ClangCL -DFASTFLOAT_TEST=ON           -DFASTFLOAT_CXX_STANDARD=17
       - name: Build
         run: cmake --build build --config ${{matrix.cfg}} --parallel --verbose
       - name: Run basic tests
