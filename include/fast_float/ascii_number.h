@@ -395,7 +395,6 @@ fastfloat_inline bool parse_if_16_digits(char const *chars,
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 parse_digits_until_19(char const *&p, char const *pend,
                       am_mant_t &mantissa) noexcept {
-  FASTFLOAT_ASSUME(mantissa < 100);
 #if FASTFLOAT_X86_SIMD >= 31 // TODO fix me
   if (!is_constant_evaluated()) {
     // If mantissa < 10^2, a 16-digit block is guaranteed < 10^18 - 1.
@@ -405,19 +404,16 @@ parse_digits_until_19(char const *&p, char const *pend,
     }
   }
 #endif
-  FASTFLOAT_ASSUME(mantissa < am_mant_t(1e10));
   // If mantissa < 10^10, a 8-digit block is guaranteed < 10^18 - 1.
   while (std::distance(p, pend) >= 8 && mantissa < 10000000000ULL) {
     mantissa = mantissa * 100000000ULL + parse_8_digits(p);
     p += 8;
   }
-  FASTFLOAT_ASSUME(mantissa < am_mant_t(1e12));
   // If mantissa < 10^12, a 4-digit block is guaranteed < 10^18 - 1.
   if (std::distance(p, pend) >= 4 && mantissa < 1000000000000ULL) {
     mantissa = mantissa * 10000 + parse_4_digits(read_to_uint<uint32_t>(p));
     p += 4;
   }
-  FASTFLOAT_ASSUME(mantissa < am_mant_t(1e18 - 1));
   // If mantissa < 10^19, we should parse digits one by one.
   while (p != pend && mantissa < minimal_nineteen_digit_integer) {
     mantissa = mantissa * 10 + static_cast<uint8_t>(*p - '0');
