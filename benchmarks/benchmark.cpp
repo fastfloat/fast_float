@@ -45,7 +45,7 @@ Value findmax_fastfloat(std::vector<std::basic_string<CharT>> &s) {
 // instantiations of the parser, and GCC would stop inlining it into the loops
 // above.
 template <fast_float::performance_hints Hints, typename T, typename CharT>
-double findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s);
+T findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s);
 
 constexpr fast_float::performance_hints unpredictable_sign =
     fast_float::performance_hints::unpredictable_sign;
