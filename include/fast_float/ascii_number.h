@@ -300,6 +300,152 @@ loop_parse_if_eight_digits(char const *&p, char const *const pend,
   }
 }
 
+// Entry k of int_luts::digit_weights. The 64-bit constants of the integer
+// kernels come from here (the 32-bit ones stay immediates). On x86, read
+// through a volatile value, each stays a memory operand instead of a
+// register. Elsewhere a volatile read is one more load per use.
+fastfloat_really_inline FASTFLOAT_CONSTEXPR20 uint64_t
+from_table(size_t k) noexcept {
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) ||             \
+    defined(_M_IX86)
+  if (!cpp20_and_in_constexpr()) {
+    return static_cast<uint64_t const volatile &>(int_luts<>::digit_weights[k]);
+  }
+#endif
+  return int_luts<>::digit_weights[k];
+}
+
+// The bytes of int_luts::digit_weights at byte offset i, the first byte least
+// significant, as read8_to_u64 and read4_to_u32 read characters.
+template <typename V> fastfloat_really_inline V from_table_bytes(size_t i) {
+  V v;
+  ::memcpy(&v, reinterpret_cast<char const *>(int_luts<>::digit_weights) + i,
+           sizeof(v));
+#if FASTFLOAT_IS_BIG_ENDIAN == 1
+  v = sizeof(V) == 8 ? V(byteswap(uint64_t(v))) : V(byteswap_32(uint32_t(v)));
+#endif
+  return v;
+}
+
+// Whether a number of this magnitude and sign does not fit in T: the bound is
+// max(T), or -min(T) = max(T) + 1 when negative.
+template <typename T>
+fastfloat_really_inline FASTFLOAT_CONSTEXPR14 bool
+overflows(uint64_t magnitude, bool negative) noexcept {
+#ifndef __clang__
+  // A sign-bit test: GCC otherwise builds the bound as a 64-bit constant.
+  FASTFLOAT_IF_CONSTEXPR17(std::is_signed<T>::value && sizeof(T) == 8) {
+    return ((magnitude & (magnitude - uint64_t(negative))) >> 63) != 0;
+  }
+#endif
+  return magnitude >
+         uint64_t((std::numeric_limits<T>::max)()) + uint64_t(negative);
+}
+
+// The value of eight digit values (0..9), the first byte most significant.
+fastfloat_really_inline FASTFLOAT_CONSTEXPR20 uint64_t
+value_of_eight_digits(uint64_t v) noexcept {
+  v = (v * 2561) >> 8;
+  v = ((v & from_table(k_00ff)) * 6553601) >> 16;
+  return ((v & from_table(k_0000ffff)) * from_table(k_10000_1)) >> 32;
+}
+
+#ifdef FASTFLOAT_64BIT
+// The value of the first n (0 to 7) digit values (0..9) in values, the first
+// byte most significant. The bytes past n may hold anything: their weight in
+// the table is 0.
+fastfloat_really_inline FASTFLOAT_CONSTEXPR14 uint32_t
+value_of_leading_digits(uint64_t values, size_t n) noexcept {
+  uint64_t const *const lut = int_luts<>::digit_weights + n;
+  uint64_t const pairs = values * 2561;
+  uint64_t const mask = lut[leading_masks];
+  return uint32_t(((pairs & mask) * lut[leading_weights_low] +
+                   ((pairs >> 16) & mask) * lut[leading_weights_high]) >>
+                  40);
+}
+
+// The value of n digits (1 to 3) held in 16-bit lanes.
+fastfloat_really_inline FASTFLOAT_CONSTEXPR14 uint32_t value_of_digit_lanes(
+    uint64_t lanes, uint64_t const *weights, size_t n) noexcept {
+  return uint32_t((lanes * weights[n]) >> 48);
+}
+
+// The first three bytes of values in 16-bit lanes.
+fastfloat_really_inline uint64_t digit_lanes(uint32_t values) noexcept {
+#ifdef __clang__
+  return uint64_t(values & 0xFFu) | (uint64_t(values & 0xFF00u) << 8) |
+         (uint64_t(values & 0xFF0000u) << 16);
+#else
+  // Masked in 32 bits: GCC otherwise masks with a 64-bit constant.
+  uint64_t third = values & 0xFF0000u;
+  FASTFLOAT_OPAQUE(third);
+  return uint64_t(values & 0xFFu) | (uint64_t(values & 0xFF00u) << 8) |
+         (third << 16);
+#endif
+}
+
+// Parses the len (1 to 3) characters at p if they are all digits, without
+// branches and without reading outside [p, p + len): p[0], p[len / 2] and
+// p[len - 1] go in 16-bit lanes, and the weights of the repeated lanes are 0.
+// Returns false if a character is not a digit (value is then meaningless).
+template <typename UC, typename V>
+fastfloat_really_inline bool parse_one_to_three_digits(UC const *p, size_t len,
+                                                       V &value) noexcept {
+  uint64_t const tail = static_cast<uint8_t>(p[len - 1]);
+  uint64_t const middle = uint64_t(static_cast<uint8_t>(p[len / 2])) << 16;
+  uint64_t const head =
+      (uint64_t(static_cast<uint8_t>(p[0])) << 32) ^ from_table(k_0030_x3);
+  uint64_t head_tail = head ^ tail;
+  // middle is ready last; keep compilers from regrouping the XORs.
+  FASTFLOAT_OPAQUE(head_tail);
+  uint64_t const lanes = head_tail ^ middle;
+  V v = value_of_digit_lanes(
+      lanes, int_luts<>::digit_weights + one_to_three_weights, len);
+  // The multiply does not wait for the digit test, and the range test of the
+  // caller stays a compare.
+  FASTFLOAT_OPAQUE(v);
+  value = v;
+  return ((lanes + from_table(k_0006_x3)) & from_table(k_fff0_x3)) == 0;
+}
+
+// Parses the len (4 to 7) characters at p if they are all digits
+// Returns false if a character is not a digit.
+template <typename UC, typename V>
+fastfloat_really_inline bool parse_four_to_seven_digits(UC const *p, size_t len,
+                                                        V &value) noexcept {
+  uint64_t const head = read4_to_u32(p);
+  uint64_t const tail = read4_to_u32(p + len - 4);
+  uint64_t const head_values = head ^ from_table(k_30);
+  uint64_t const values = head_values ^ (tail << 32);
+  if (((values + from_table(k_76)) | values) & from_table(k_80)) {
+    return false;
+  }
+  uint64_t const *const lut = int_luts<>::digit_weights + len;
+  uint64_t const lead = (values & 0xFF) * lut[four_to_seven_lead_weights];
+  uint64_t const pairs = values * 2561;
+  uint64_t m = lut[four_to_seven_pair_masks];
+  m &= pairs;
+  FASTFLOAT_OPAQUE(m);
+  value =
+      V((m * lut[four_to_seven_pair_weights] + (lead + (pairs >> 16))) >> 40);
+  return true;
+}
+
+// The value of four digit values (0..9), the first byte most significant.
+fastfloat_really_inline FASTFLOAT_CONSTEXPR14 uint32_t
+value_of_four_digits(uint32_t v) noexcept {
+  v = (v * 2561) >> 8;
+  return ((v & 0x00FF00FF) * 0x00640001) >> 16;
+}
+
+// The number of digits (0 to 8) at the start of eight bytes.
+fastfloat_really_inline size_t leading_digit_count(uint64_t w) noexcept {
+  uint64_t const non_digits =
+      ((w + from_table(k_46)) | (w - from_table(k_30))) & from_table(k_80);
+  return non_digits == 0 ? 8 : size_t(countr_zero_64(non_digits) >> 3);
+}
+#endif
+
 enum class parse_error {
   no_error,
   // [JSON-only] The minus sign must be followed by an integer.
@@ -758,6 +904,17 @@ parse_number_string(UC const *p, UC const *pend, parse_options_t<UC> options,
                                                              store_spans);
 }
 
+// The end of the digits at p. Out of line: inlined, Clang merges it with the
+// leading zero loop at a cost to every integer.
+template <typename UC>
+fastfloat_never_inline FASTFLOAT_CONSTEXPR20 UC const *
+end_of_digits(UC const *p, UC const *const pend) noexcept {
+  while (p != pend && is_integer(*p)) {
+    p++;
+  }
+  return p;
+}
+
 template <typename T, typename UC>
 fastfloat_really_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 parse_int_string(UC const *p, UC const *pend, T &value,
@@ -782,16 +939,31 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     answer.ptr = first;
     return answer;
   }
-  if ((*p == UC('-')) ||
-      (uint64_t(fmt & chars_format::allow_leading_plus) && (*p == UC('+')))) {
-    ++p;
+  // Skip the sign without a branch: mixed signs mispredict.
+  {
+    size_t skip = size_t(*p == UC('-'));
+    if (uint64_t(fmt & chars_format::allow_leading_plus)) {
+      skip |= size_t(*p == UC('+'));
+    }
+    p += skip;
   }
 
   UC const *const start_num = p;
 
-  while (p != pend && *p == UC('0')) {
-    ++p;
+  // Integers without leading zeros fall through instead of entering the loop:
+  // a plain while costs GCC a jump into the loop and a spill.
+  if (p != pend && *p == UC('0')) {
+    do {
+      ++p;
+    } while (p != pend && *p == UC('0'));
   }
+#ifdef __clang__
+  // Clang otherwise derives the lengths below from loop counters whose setup
+  // every integer pays.
+  if (!cpp20_and_in_constexpr()) {
+    FASTFLOAT_OPAQUE(p);
+  }
+#endif
 
   bool const has_leading_zeros = p > start_num;
 
@@ -812,6 +984,23 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         }
         return answer;
       }
+
+#ifdef FASTFLOAT_64BIT
+      // 1 to 3 characters, all digits.
+      if fastfloat_unlikely (len <= 3 && !cpp20_and_in_constexpr()) {
+        uint32_t v;
+        if fastfloat_likely (parse_one_to_three_digits(p, len, v)) {
+          answer.ptr = pend;
+          if fastfloat_unlikely (v > 255) {
+            answer.ec = std::errc::result_out_of_range;
+            return answer;
+          }
+          value = static_cast<T>(v);
+          answer.ec = std::errc();
+          return answer;
+        }
+      }
+#endif
 
       uint32_t digits;
 
@@ -843,12 +1032,13 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         digits = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
       }
 
-      uint32_t magic =
-          ((digits + 0x46464646u) | (digits - 0x30303030u)) & 0x80808080u;
+      // The digit values, in the bytes before the first non-digit.
+      uint32_t const values = digits - 0x30303030u;
+      uint32_t magic = ((digits + 0x46464646u) | values) & 0x80808080u;
       uint32_t tz =
           static_cast<uint32_t>(countr_zero_32(magic)); // 7, 15, 23, 31, or 32
-      uint32_t nd = (tz == 32) ? 4 : (tz >> 3);
-      nd = static_cast<uint32_t>(nd < len ? nd : len);
+      // The bytes past len are 0xFF, so nd never passes len.
+      uint32_t const nd = tz >> 3;
       if (nd == 0) {
         if (has_leading_zeros) {
           value = 0;
@@ -874,6 +1064,21 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         return answer;
       }
 
+#ifdef FASTFLOAT_64BIT
+      if (!cpp20_and_in_constexpr()) {
+        uint32_t const v = value_of_digit_lanes(
+            digit_lanes(values),
+            int_luts<>::digit_weights + digit_lanes_weights, nd);
+        answer.ptr = p + nd;
+        if fastfloat_unlikely (v > 255) {
+          answer.ec = std::errc::result_out_of_range;
+          return answer;
+        }
+        value = static_cast<T>(v);
+        answer.ec = std::errc();
+        return answer;
+      }
+#endif
       digits ^= 0x30303030u;
       digits <<= ((4 - nd) * 8);
 
@@ -908,6 +1113,23 @@ parse_int_string(UC const *p, UC const *pend, T &value,
       }
 
       if (len >= 4) {
+#ifdef FASTFLOAT_64BIT
+        // 4 to 7 characters, all digits.
+        if (len < 8 && !cpp20_and_in_constexpr()) {
+          uint32_t v;
+          if fastfloat_likely (parse_four_to_seven_digits(p, len, v)) {
+            answer.ptr = pend;
+            if (v > 65535) {
+              answer.ec = std::errc::result_out_of_range;
+              return answer;
+            }
+            // T: before C++17 this block compiles for every T.
+            value = T(v);
+            answer.ec = std::errc();
+            return answer;
+          }
+        }
+#endif
         uint32_t digits = read4_to_u32(p);
         if (is_made_of_four_digits_fast(digits)) {
           uint32_t v = parse_four_digits_unrolled(digits);
@@ -915,11 +1137,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
             v = v * 10 + uint32_t(p[4] - '0');
             if (len >= 6 && is_integer(p[5])) {
               answer.ec = std::errc::result_out_of_range;
-              const UC *q = p + 5;
-              while (q != pend && is_integer(*q)) {
-                q++;
-              }
-              answer.ptr = q;
+              answer.ptr = end_of_digits(p + 5, pend);
               return answer;
             }
             if (v > 65535) {
@@ -938,12 +1156,128 @@ parse_int_string(UC const *p, UC const *pend, T &value,
           answer.ptr = p + 4;
           return answer;
         }
+#ifdef FASTFLOAT_64BIT
+        // 1 to 3 digits, then another character.
+        uint32_t const values = digits - 0x30303030u;
+        uint32_t const nd =
+            uint32_t(countr_zero_32(((digits + 0x46464646u) | values) &
+                                    0x80808080u)) >>
+            3;
+        if (nd != 0) {
+          value = T(value_of_digit_lanes(
+              digit_lanes(values),
+              int_luts<>::digit_weights + digit_lanes_weights, nd));
+          answer.ec = std::errc();
+          answer.ptr = p + nd;
+          return answer;
+        }
+#endif
       }
     }
   }
 
   uint64_t i = 0;
   bool digits_done = false;
+#ifdef FASTFLOAT_64BIT
+  // An integer given alone, all digits, in one step without loops: 1 to 3
+  // characters for 8 and 16-bit types, up to the digits of T for wider ones.
+  // Anything else falls through to the code below.
+  FASTFLOAT_IF_CONSTEXPR17(sizeof(UC) == 1 && sizeof(T) <= 2) {
+    size_t const len = size_t(pend - p);
+    if (base == 10 && len - 1 < 3 && !cpp20_and_in_constexpr()) {
+      uint32_t v;
+      if fastfloat_likely (parse_one_to_three_digits(p, len, v)) {
+        answer.ptr = pend;
+        if (sizeof(T) == 1 && v > uint32_t((std::numeric_limits<T>::max)()) +
+                                      uint32_t(negative)) {
+          answer.ec = std::errc::result_out_of_range;
+          return answer;
+        }
+        value = negative ? T(uint64_t(0) - v) : T(v);
+        answer.ec = std::errc();
+        return answer;
+      }
+    }
+  }
+  FASTFLOAT_IF_CONSTEXPR17(sizeof(UC) == 1 && sizeof(T) > 2) {
+    size_t const len = size_t(pend - p);
+    constexpr size_t max_len = size_t(std::numeric_limits<T>::digits10) + 1;
+    if fastfloat_unlikely (base == 10 && len - 1 < max_len &&
+                           !cpp20_and_in_constexpr()) {
+      uint64_t v;
+      bool all_digits;
+      if (len < 8) {
+        all_digits = len < 4 ? parse_one_to_three_digits(p, len, v)
+                             : parse_four_to_seven_digits(p, len, v);
+      } else if (max_len <= 16 || len <= 16) {
+        // head = p[0..7] and tail = p[len - 8..len - 1], with its first
+        // 16 - len bytes masked to zero: v = head * 10^(len - 8) + tail.
+        uint64_t const head = read8_to_u64(p);
+        uint64_t const head_values = head - from_table(k_30);
+        uint64_t non_digits = (head + from_table(k_46)) | head_values;
+        v = value_of_eight_digits(head_values) *
+            int_luts<>::digit_weights[head_weights + len];
+        uint64_t const tail = read8_to_u64(p + len - 8);
+        uint64_t const tail_values = tail - from_table(k_30);
+        non_digits |= (tail + from_table(k_46)) | tail_values;
+        v += value_of_eight_digits(
+            tail_values & from_table_bytes<uint64_t>(8 * byte_window + len));
+        FASTFLOAT_OPAQUE2(v, non_digits);
+        all_digits = (non_digits & from_table(k_80)) == 0;
+      } else {
+        // head = p[0..7], middle = p[8..11] and tail = p[len - 8..len - 1],
+        // with the bytes of tail that repeat middle masked to zero:
+        //   v = head * 10^(len - 8) + middle * 10^(len - 12) + tail mod 2^64.
+        UC const *q = p;
+        FASTFLOAT_OPAQUE(q);
+        uint64_t const *const lut = int_luts<>::digit_weights + len;
+        uint64_t const head = read8_to_u64(q);
+        uint64_t const head_values = head - from_table(k_30);
+        uint64_t non_digits = (head + from_table(k_46)) | head_values;
+        v = value_of_eight_digits(head_values) * lut[head_weights];
+        uint64_t const tail = read8_to_u64(q + len - 8);
+        uint64_t const tail_values = tail - from_table(k_30);
+        non_digits |= (tail + from_table(k_46)) | tail_values;
+        v +=
+            value_of_eight_digits(tail_values & from_table_bytes<uint64_t>(
+                                                    8 * byte_window - 4 + len));
+        uint32_t const middle = read4_to_u32(q + 8);
+        uint32_t const middle_values = middle - 0x30303030;
+        non_digits |= uint64_t((middle + 0x46464646) | middle_values);
+        v += uint64_t(value_of_four_digits(
+                 middle_values &
+                 from_table_bytes<uint32_t>(8 * byte_window + 4 + len))) *
+             lut[middle_weights];
+        FASTFLOAT_IF_CONSTEXPR17(max_len == 20) {
+          // Only 20 digits may pass 2^64: always from a leading 2 on, and with
+          // a leading 1 the value wraps at most once, to below 10^19. Such
+          // input is marked as a non-digit and left to the loop below, which
+          // reports it.
+          uint64_t at_20 = uint64_t(0) - uint64_t(len == 20);
+
+          FASTFLOAT_OPAQUE(at_20);
+          non_digits |=
+              uint64_t(0) - (((uint64_t(uint8_t(*p)) - uint64_t('1')) |
+                              uint64_t(v < from_table(k_1e19))) &
+                             at_20);
+        }
+        // Compute v before the test below, so the loads die early.
+        FASTFLOAT_OPAQUE2(v, non_digits);
+        all_digits = (non_digits & from_table(k_80)) == 0;
+      }
+      if fastfloat_likely (all_digits) {
+        answer.ptr = pend;
+        if fastfloat_unlikely (overflows<T>(v, negative)) {
+          answer.ec = std::errc::result_out_of_range;
+          return answer;
+        }
+        value = negative ? T(uint64_t(0) - v) : T(v);
+        answer.ec = std::errc();
+        return answer;
+      }
+    }
+  }
+#endif
   FASTFLOAT_IF_CONSTEXPR17((std::is_same<UC, char>::value)) {
     if (base == 10 && (pend - p) >= 8) {
       // Load eight bytes and mark the high bit of every byte that is not a
@@ -952,38 +1286,183 @@ parse_int_string(UC const *p, UC const *pend, T &value,
       // the trailing-zero count looks at. With 0 to 7 digits, every digit
       // count then takes the same instructions: no loop to mispredict.
       // Prior work: simdjson (PR 3079) and jsonifier (str_to_i.hpp).
-      uint64_t const val = read8_to_u64(p);
+      UC const *q = p;
+      if (!cpp20_and_in_constexpr()) {
+        FASTFLOAT_OPAQUE(q);
+      }
+      uint64_t val;
+      FASTFLOAT_IF_CONSTEXPR17(std::is_signed<T>::value) {
+        // Load the words at first and first + 1 at once and pick one, so the
+        // load does not wait for the sign test.
+        if (p == start_num && pend - first >= 9 && !cpp20_and_in_constexpr()) {
+          // Clang otherwise merges them into one load from a chosen address.
+          uint64_t w0 = read8_to_u64(first);
+          uint64_t w1 = read8_to_u64(first + 1);
+          FASTFLOAT_OPAQUE2(w0, w1);
+          uint8_t const c = uint8_t(w0);
+          uint64_t skipped = uint64_t(c == '-');
+          if (uint64_t(fmt & chars_format::allow_leading_plus)) {
+            skipped |= uint64_t(c == '+');
+          }
+          val = w0 ^ ((w0 ^ w1) & (uint64_t(0) - skipped));
+        } else {
+          val = read8_to_u64(q);
+        }
+      }
+      else {
+        val = read8_to_u64(q);
+      }
+      uint64_t const values = val - from_table(k_30);
       uint64_t const non_digits =
-          ((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
-          0x8080808080808080;
+          ((val + from_table(k_46)) | values) & from_table(k_80);
       if (non_digits != 0) {
         uint32_t const n = uint32_t(countr_zero_64(non_digits)) >> 3;
+#ifdef FASTFLOAT_64BIT
+        // 1 to 7 digits: done. Testing the first byte does not wait for n.
+        if ((non_digits & 0x80) == 0) {
+          i = value_of_leading_digits(values, n);
+          answer.ptr = p + n;
+          FASTFLOAT_IF_CONSTEXPR17(sizeof(T) < 4) {
+            if (overflows<T>(i, negative)) {
+              answer.ec = std::errc::result_out_of_range;
+              return answer;
+            }
+          }
+          answer.ec = std::errc();
+          value = negative ? T(uint64_t(0) - i) : T(i);
+          return answer;
+        }
+#else
         if (n != 0) {
-          // The digit bytes are 0..9 after the subtraction; shifting them to
-          // the top discards the other bytes and shifts in leading zeros.
-          i = parse_eight_digit_values_unrolled((val - 0x3030303030303030)
-                                                << (64 - 8 * n));
+          // Shifting the digits to the top discards the other bytes and
+          // shifts in leading zeros.
+          i = parse_eight_digit_values_unrolled(values << (64 - 8 * n));
           p += n;
         }
+#endif
         digits_done = true;
       } else {
-        i = parse_eight_digits_unrolled(val);
-        p += 8;
+#ifdef FASTFLOAT_64BIT
+        // Eight digits or more: count them, and parse up to 20 at once.
+        FASTFLOAT_IF_CONSTEXPR17(sizeof(T) == 8) {
+          if (pend - p >= 24 && !cpp20_and_in_constexpr()) {
+            size_t n = 8 + leading_digit_count(read8_to_u64(q + 8));
+            if (n == 16) {
+              n += leading_digit_count(read8_to_u64(q + 16));
+            }
+            // 20 digits only for uint64_t: never valid for int64_t.
+            constexpr size_t max_n =
+                size_t(std::numeric_limits<T>::digits10) + 1;
+            if (n <= max_n) {
+              // head = q[0..7], middle = q[8..11] (q[n - 4..n - 1] below 12
+              // digits) and tail = q[n - 8..n - 1], with the bytes of middle
+              // and tail that repeat earlier digits masked to zero:
+              //   i = head * 10^(n - 8) + middle * 10^max(n - 12, 0) + tail.
+              uint64_t const *const lut = int_luts<>::digit_weights + n;
+              uint64_t const head_values = read8_to_u64(q) - from_table(k_30);
+              uint64_t v =
+                  value_of_eight_digits(head_values) * lut[head_weights];
+              uint64_t const tail_values =
+                  read8_to_u64(q + n - 8) - from_table(k_30);
+              v += value_of_eight_digits(
+                  tail_values &
+                  from_table_bytes<uint64_t>(8 * byte_window - 4 + n));
+              uint32_t const middle_values =
+                  read4_to_u32(q + (n < 12 ? n - 4 : 8)) - 0x30303030;
+              v += uint64_t(value_of_four_digits(
+                       middle_values &
+                       from_table_bytes<uint32_t>(8 * byte_window + 4 + n))) *
+                   lut[middle_weights];
+              // 20 digits past 2^64 (see the kernels above) are left to the
+              // loop below, which reports them. Overflow is rare, but n == 20
+              // is not: an opaque mask, so that only the overflow branches.
+              uint64_t wraps = 0;
+              FASTFLOAT_IF_CONSTEXPR17(max_n == 20) {
+                uint64_t at_20 = uint64_t(0) - uint64_t(n == 20);
+                FASTFLOAT_OPAQUE(at_20);
+                wraps = ((uint64_t(uint8_t(*q)) - uint64_t('1')) |
+                         uint64_t(v < from_table(k_1e19))) &
+                        at_20;
+              }
+              if fastfloat_likely (wraps == 0) {
+                i = v;
+                p += n;
+                digits_done = true;
+              }
+            }
+          }
+        }
+        // 32-bit types: the digits after the first eight in one more step.
+        FASTFLOAT_IF_CONSTEXPR17(sizeof(T) == 4) {
+          if (pend - p >= 16 && !cpp20_and_in_constexpr()) {
+            uint64_t const next = read8_to_u64(q + 8);
+            uint64_t const next_values = next - from_table(k_30);
+            uint64_t const next_non_digits =
+                ((next + from_table(k_46)) | next_values) & from_table(k_80);
+            if (next_non_digits != 0) {
+              size_t const n = size_t(countr_zero_64(next_non_digits) >> 3);
+              i = value_of_eight_digits(values) *
+                      int_luts<>::digit_weights[head_weights + 8 + n] +
+                  value_of_leading_digits(next_values, n);
+              p += 8 + n;
+              digits_done = true;
+            }
+          }
+        }
+        if (!digits_done)
+#endif
+        {
+          i = value_of_eight_digits(values);
+          p += 8;
+        }
       }
     }
   }
   if (!digits_done) {
     if (base == 10) {
-      loop_parse_if_eight_digits(p, pend, i); // use SIMD if possible
-    }
-    while (p != pend) {
-      uint8_t digit = ch_to_digit(*p);
-      if (digit >= base) {
-        break;
+      FASTFLOAT_IF_CONSTEXPR17((std::is_same<UC, char>::value)) {
+        // loop_parse_if_eight_digits with its constants from the table.
+        while ((std::distance(p, pend) >= 8) &&
+               (((read8_to_u64(p) + from_table(k_46)) |
+                 (read8_to_u64(p) - from_table(k_30))) &
+                from_table(k_80)) == 0) {
+          i = i * 100000000 +
+              value_of_eight_digits(read8_to_u64(p) - from_table(k_30));
+          p += 8;
+        }
+        if ((pend - p) >= 4) {
+          uint32_t const val4 = read4_to_u32(p);
+          if (is_made_of_four_digits_fast(val4)) {
+            i = i * 10000 + parse_four_digits_unrolled(val4);
+            p += 4;
+          }
+        }
       }
-      i = uint64_t(base) * i + digit; // might overflow, check this later
-      p++;
+      else {
+        loop_parse_if_eight_digits(p, pend, i);
+      }
     }
+#ifdef __clang__
+    // Clang adds a range test to the loop below.
+    if (base == 10) {
+      while (p != pend) {
+        uint32_t const digit = uint32_t(*p) - uint32_t('0');
+        if (digit > 9) {
+          break;
+        }
+        i = 10 * i + digit; // might overflow, checked below
+        ++p;
+      }
+    } else
+#endif
+      while (p != pend) {
+        uint8_t digit = ch_to_digit(*p);
+        if (digit >= base) {
+          break;
+        }
+        i = uint64_t(base) * i + digit; // might overflow, check this later
+        p++;
+      }
   }
 
   size_t digit_count = size_t(p - start_digits);
@@ -1010,7 +1489,8 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   }
   // this check can be eliminated for all other types, but they will all require
   // a max_digits(base) equivalent
-  if (digit_count == max_digits) {
+  // The one-step paths above leave out 20 digits past 2^64.
+  if (!digits_done && digit_count == max_digits) {
     // At the max_digits boundary the accumulator `i` may have wrapped around
     // 2^64. A plain `i < min_safe_u64(base)` test is not sufficient: for any
     // base whose max_digits-length range exceeds 2^64 (base 10 reaches
@@ -1027,7 +1507,8 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     uint64_t const ms = min_safe_u64(base);
     uint64_t const dmax = (std::numeric_limits<uint64_t>::max)() / ms;
     uint64_t const lead = ch_to_digit(*start_digits);
-    if (lead > dmax || (lead == dmax && i < dmax * ms)) {
+    if (lead > dmax || (lead == dmax && (base == 10 ? i < from_table(k_1e19)
+                                                    : i < dmax * ms))) {
       answer.ec = std::errc::result_out_of_range;
       return answer;
     }
@@ -1035,7 +1516,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
 
   // check other types overflow
   if (!std::is_same<T, uint64_t>::value) {
-    if (i > uint64_t((std::numeric_limits<T>::max)()) + uint64_t(negative)) {
+    if (overflows<T>(i, negative)) {
       answer.ec = std::errc::result_out_of_range;
       return answer;
     }
