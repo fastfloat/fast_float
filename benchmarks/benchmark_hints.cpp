@@ -1,3 +1,6 @@
+#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+
 // The parsing loops of benchmark.cpp, with performance hints (see
 // findmax_fastfloat_hints in benchmark.cpp).
 #include <stdexcept>
@@ -8,12 +11,13 @@
 
 // With performance hints.
 template <fast_float::performance_hints Hints, typename T, typename CharT>
-double findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s) {
+T findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s) {
   T answer = 0;
-  T x = 0;
+  T x FASTFLOAT_INDETERMINATE;
   for (auto &st : s) {
     auto [p, ec] =
         fast_float::from_chars<Hints>(st.data(), st.data() + st.size(), x);
+
     if (p == st.data()) {
       throw std::runtime_error("bug in findmax_fastfloat_hints");
     }

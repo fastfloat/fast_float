@@ -9,8 +9,8 @@ import io
 import os
 import fileinput
 
-if sys.version_info < (3, 0):
-    sys.stdout.write("Sorry, requires Python 3.x or better\n")
+if sys.version_info < (3, 14):
+    sys.stdout.write("Sorry, requires Python 3.14 or better\n")
     sys.exit(1)
 
 
@@ -161,8 +161,8 @@ readmefile = f"{maindir}{os.sep}README.md"
 
 for line in fileinput.input(readmefile, inplace=1, backup=".bak"):
     line = re.sub(
-        r"https://github.com/fastfloat/fast_float/releases/download/v(\d+\.\d+\.\d+)/fast_float.h",
-        f"https://github.com/fastfloat/fast_float/releases/download/v{newversionstring}/fast_float.h",
+        r"https://github.com/irainman/fast_float/releases/download/v(\d+\.\d+\.\d+)/fast_float.h",
+        f"https://github.com/irainman/fast_float/releases/download/v{newversionstring}/fast_float.h",
         line.rstrip(),
     )
     line = re.sub(

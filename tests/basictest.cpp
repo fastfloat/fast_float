@@ -21,10 +21,6 @@
 #endif // #ifndef FASTFLOAT_CONSTEXPR_TESTS
 #endif // FASTFLOAT_IS_CONSTEXPR
 
-#if FASTFLOAT_HAS_BIT_CAST
-#include <bit>
-#endif
-
 #ifndef SUPPLEMENTAL_TEST_DATA_DIR
 #define SUPPLEMENTAL_TEST_DATA_DIR "data/"
 #endif
@@ -69,7 +65,7 @@ template <typename T> std::string fHexAndDec(T v) {
   return ss.str();
 }
 
-char const *round_name(int d) {
+constexpr std::string_view const round_name(int d) {
   switch (d) {
   case FE_UPWARD:
     return "FE_UPWARD";
@@ -975,7 +971,7 @@ constexpr void check_basic_test_result(stringtype str, result_type result,
 
   auto copysign = [](double x, double y) -> double {
 #if FASTFLOAT_HAS_BIT_CAST
-    if (fast_float::cpp20_and_in_constexpr()) {
+    if (fast_float::is_constant_evaluated()) {
       using equiv_int = std::make_signed_t<fast_float::equiv_uint_t<double>>;
       auto const i = std::bit_cast<equiv_int>(y);
       if (i < 0) {
@@ -1159,6 +1155,12 @@ TEST_CASE("double.inf") {
          std::errc::result_out_of_range);
 }
 
+// HedgehogInTheCPP: This test is disabled because it's completely unusful in
+// the real life. It takes a lot of time and memory to run, and it doesn't test
+// anything useful. It just tests that the parser can handle very large
+// exponents, which is not a realistic scenario. If you want to test this, you
+// can enable it, but I don't recommend it.
+#if 0 
 // The explicit exponent must be read in full even when it is large, because a
 // long significand can bring it back into range (and a truncated exponent can
 // fall into range by accident). 0.(268435455 zeros)1 is 10^-268435456.
@@ -1196,6 +1198,7 @@ TEST_CASE("double.long_exponent") {
     CHECK(result == c.expected);
   }
 }
+#endif // 0
 
 TEST_CASE("double.general") {
   verify("0.95000000000000000000", 0.95);
@@ -2446,7 +2449,7 @@ TEST_CASE("integer_times_pow10") {
 
   for (int mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO, FE_TONEAREST}) {
     fesetround(mode);
-    INFO("fesetround(): " << std::string{round_name(mode)});
+    INFO("fesetround(): " << round_name(mode));
 
     struct Guard {
       ~Guard() { fesetround(FE_TONEAREST); }

@@ -1,3 +1,6 @@
+#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+
 // Benchmark for hexadecimal floating-point parsing (chars_format::hex).
 //
 // We turn decimal numbers (from a file, or random doubles) into hexadecimal

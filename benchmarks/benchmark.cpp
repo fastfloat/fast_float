@@ -1,3 +1,6 @@
+#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+
 #if defined(__linux__) || (__APPLE__ && __aarch64__)
 #define USING_COUNTERS
 #endif
@@ -22,26 +25,13 @@
 #include <vector>
 #include <locale.h>
 
-template <typename CharT>
-double findmax_fastfloat64(std::vector<std::basic_string<CharT>> &s) {
-  double answer = 0;
-  double x = 0;
+template <typename CharT, typename T>
+T findmax_fastfloat(std::vector<std::basic_string<CharT>> &s) {
+  T answer = 0;
+  T x FASTFLOAT_INDETERMINATE;
   for (auto &st : s) {
     auto [p, ec] = fast_float::from_chars(st.data(), st.data() + st.size(), x);
-    if (p == st.data()) {
-      throw std::runtime_error("bug in findmax_fastfloat");
-    }
-    answer = answer > x ? answer : x;
-  }
-  return answer;
-}
 
-template <typename CharT>
-double findmax_fastfloat32(std::vector<std::basic_string<CharT>> &s) {
-  float answer = 0;
-  float x = 0;
-  for (auto &st : s) {
-    auto [p, ec] = fast_float::from_chars(st.data(), st.data() + st.size(), x);
     if (p == st.data()) {
       throw std::runtime_error("bug in findmax_fastfloat");
     }
@@ -55,35 +45,37 @@ double findmax_fastfloat32(std::vector<std::basic_string<CharT>> &s) {
 // instantiations of the parser, and GCC would stop inlining it into the loops
 // above.
 template <fast_float::performance_hints Hints, typename T, typename CharT>
-double findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s);
+T findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s);
 
 constexpr fast_float::performance_hints unpredictable_sign =
     fast_float::performance_hints::unpredictable_sign;
 constexpr fast_float::performance_hints assume_nearest =
     fast_float::performance_hints::assume_round_to_nearest;
 
+#ifdef USING_COUNTERS
+
 counters::event_collector collector{};
 
-#ifdef USING_COUNTERS
 template <class T, class CharT>
 std::vector<counters::event_count>
 time_it_ns(std::vector<std::basic_string<CharT>> &lines, T const &function,
-           size_t repeat) {
+           uint32_t repeat) {
   std::vector<counters::event_count> aggregate;
   bool printed_bug = false;
-  for (size_t i = 0; i < repeat; i++) {
+  for (uint32_t i = 0; i != repeat; ++i) {
     collector.start();
-    double ts = function(lines);
+    auto const ts = function(lines);
+    aggregate.push_back(collector.end());
+
     if (ts == 0 && !printed_bug) {
       printf("bug\n");
       printed_bug = true;
     }
-    aggregate.push_back(collector.end());
   }
   return aggregate;
 }
 
-void pretty_print(double volume, size_t number_of_floats, std::string name,
+void pretty_print(uint64_t volume, size_t number_of_floats, std::string name,
                   std::vector<counters::event_count> events) {
   double volumeMB = volume / (1024. * 1024.);
   double average_ns{0};
@@ -152,25 +144,27 @@ time_it_ns(std::vector<std::basic_string<CharT>> &lines, T const &function,
   double average = 0;
   double min_value = DBL_MAX;
   bool printed_bug = false;
-  for (size_t i = 0; i < repeat; i++) {
+  for (uint32_t i = 0; i != repeat; ++i) {
     t1 = std::chrono::high_resolution_clock::now();
-    double ts = function(lines);
+    auto const ts = function(lines);
+    t2 = std::chrono::high_resolution_clock::now();
+
+    double const dif = static_cast<double>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count());
+    average += dif;
+    min_value = min_value < dif ? min_value : dif;
+
     if (ts == 0 && !printed_bug) {
       printf("bug\n");
       printed_bug = true;
     }
-    t2 = std::chrono::high_resolution_clock::now();
-    double dif =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
-    average += dif;
-    min_value = min_value < dif ? min_value : dif;
   }
   average /= repeat;
   return std::make_pair(min_value, average);
 }
 
-void pretty_print(double volume, size_t number_of_floats, std::string name,
-                  std::pair<double, double> result) {
+void pretty_print(uint64_t volume, size_t number_of_floats,
+                  std::string const &name, std::pair<double, double> result) {
   double volumeMB = volume / (1024. * 1024.);
   printf("%-40s: %8.2f MB/s (+/- %.1f %%) ", name.data(),
          volumeMB * 1000000000 / result.first,
@@ -181,10 +175,10 @@ void pretty_print(double volume, size_t number_of_floats, std::string name,
 #endif
 
 // this is okay, all chars are ASCII
-inline std::u16string widen(std::string line) {
+inline std::u16string widen(std::string const &line) {
   std::u16string u16line;
   u16line.resize(line.size());
-  for (size_t i = 0; i < line.size(); ++i) {
+  for (uint32_t i = 0; i != line.size(); ++i) {
     u16line[i] = char16_t(line[i]);
   }
   return u16line;
@@ -194,17 +188,17 @@ std::vector<std::u16string> widen(const std::vector<std::string> &lines) {
   std::vector<std::u16string> u16lines;
   u16lines.reserve(lines.size());
   for (auto const &line : lines) {
-    u16lines.push_back(widen(line));
+    u16lines.emplace_back(widen(line));
   }
   return u16lines;
 }
 
 void process(std::vector<std::string> &lines, size_t volume) {
-  size_t repeat = 1000;
+  uint32_t constexpr repeat = 1000;
   double volumeMB = volume / (1024. * 1024.);
   std::cout << "ASCII volume = " << volumeMB << " MB " << std::endl;
   pretty_print(volume, lines.size(), "fastfloat (64)",
-               time_it_ns(lines, findmax_fastfloat64<char>, repeat));
+               time_it_ns(lines, findmax_fastfloat<char, double>, repeat));
   pretty_print(
       volume, lines.size(), "fastfloat (64, unpredictable sign)",
       time_it_ns(lines,
@@ -215,7 +209,7 @@ void process(std::vector<std::string> &lines, size_t volume) {
                           findmax_fastfloat_hints<assume_nearest, double, char>,
                           repeat));
   pretty_print(volume, lines.size(), "fastfloat (32)",
-               time_it_ns(lines, findmax_fastfloat32<char>, repeat));
+               time_it_ns(lines, findmax_fastfloat<char, float>, repeat));
   pretty_print(volume, lines.size(), "fastfloat (32, assume nearest)",
                time_it_ns(lines,
                           findmax_fastfloat_hints<assume_nearest, float, char>,
@@ -225,8 +219,9 @@ void process(std::vector<std::string> &lines, size_t volume) {
   volume = 2 * volume;
   volumeMB = volume / (1024. * 1024.);
   std::cout << "UTF-16 volume = " << volumeMB << " MB " << std::endl;
-  pretty_print(volume, lines.size(), "fastfloat (64)",
-               time_it_ns(lines16, findmax_fastfloat64<char16_t>, repeat));
+  pretty_print(
+      volume, lines.size(), "fastfloat (64)",
+      time_it_ns(lines16, findmax_fastfloat<char16_t, double>, repeat));
   pretty_print(
       volume, lines.size(), "fastfloat (64, unpredictable sign)",
       time_it_ns(lines16,
@@ -238,7 +233,7 @@ void process(std::vector<std::string> &lines, size_t volume) {
                  findmax_fastfloat_hints<assume_nearest, double, char16_t>,
                  repeat));
   pretty_print(volume, lines.size(), "fastfloat (32)",
-               time_it_ns(lines16, findmax_fastfloat32<char16_t>, repeat));
+               time_it_ns(lines16, findmax_fastfloat<char16_t, float>, repeat));
   pretty_print(
       volume, lines.size(), "fastfloat (32, assume nearest)",
       time_it_ns(lines16,
@@ -257,11 +252,16 @@ void fileload(std::string filename) {
   std::cout << "#### " << std::endl;
   std::string line;
   std::vector<std::string> lines;
-  lines.reserve(10000); // let us reserve plenty of memory.
+  lines.reserve(120000); // let us reserve plenty of memory.
   size_t volume = 0;
   while (getline(inputfile, line)) {
+#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+    if (line[0] == '-') {
+      line.erase(0, 1);
+    }
+#endif
     volume += line.size();
-    lines.push_back(line);
+    lines.emplace_back(line);
   }
   std::cout << "# read " << lines.size() << " lines " << std::endl;
   process(lines, volume);
@@ -271,16 +271,23 @@ void fileload(std::string filename) {
 // column of gains and losses. The sign is unpredictable, unlike in canada.txt
 // (where it alternates) or mesh.txt (where there is none). Inspired by
 // https://simonwillison.net/2026/Nov/8/sqlite-parse-number-c-vs-rust/
-void process_prices(size_t count) {
+void process_prices(uint32_t count) {
   std::mt19937_64 gen(1234); // fixed seed: the same data on every run
   std::uniform_real_distribution<double> dis(-1e6, 1e6);
   std::vector<std::string> lines;
   lines.reserve(count);
   size_t volume = 0;
   char buffer[64];
-  for (size_t i = 0; i < count; i++) {
+  for (uint32_t i = 0; i != count; ++i) {
+    char *out = buffer;
     int len = std::snprintf(buffer, sizeof(buffer), "%.2f", dis(gen));
-    lines.emplace_back(buffer, size_t(len));
+#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+    if (buffer[0] == '-') {
+      --len;
+      ++out;
+    }
+#endif
+    lines.emplace_back(out, size_t(len));
     volume += size_t(len);
   }
   std::cout << "#### " << std::endl;
@@ -291,6 +298,14 @@ void process_prices(size_t count) {
 }
 
 int main(int argc, char **argv) {
+#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+  std::cout << "# FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN is enabled"
+            << std::endl;
+#endif
+#ifdef FASTFLOAT_ISNOT_CHECKED_BOUNDS
+  std::cout << "# FASTFLOAT_ISNOT_CHECKED_BOUNDS is enabled" << std::endl;
+#endif
+#ifdef USING_COUNTERS
   if (collector.has_events()) {
     std::cout << "# Using hardware counters" << std::endl;
   } else {
@@ -300,11 +315,14 @@ int main(int argc, char **argv) {
               << std::endl;
 #endif
   }
+#endif
   if (argc > 1) {
     fileload(argv[1]);
     return EXIT_SUCCESS;
   }
+
   fileload(std::string(BENCHMARK_DATA_DIR) + "/canada.txt");
+  fileload(std::string(BENCHMARK_DATA_DIR) + "/canada_short.txt");
   fileload(std::string(BENCHMARK_DATA_DIR) + "/mesh.txt");
   process_prices(100000);
   return EXIT_SUCCESS;

@@ -1,8 +1,8 @@
-cmake_minimum_required(VERSION 3.14)
+# Old legacy supported
+cmake_minimum_required(VERSION 3.31 FATAL_ERROR)
 
-
-project(fast_float VERSION 9.0.0 LANGUAGES CXX)
-set(FASTFLOAT_CXX_STANDARD 11 CACHE STRING "the C++ standard to use for fastfloat")
+project(fast_float VERSION 8.6.1 LANGUAGES CXX)
+set(FASTFLOAT_CXX_STANDARD 14 CACHE STRING "the C++ standard to use for fastfloat")
 set(CMAKE_CXX_STANDARD ${FASTFLOAT_CXX_STANDARD})
 option(FASTFLOAT_TEST "Enable tests" OFF)
 
@@ -37,7 +37,7 @@ option(FASTFLOAT_BENCHMARKS "Enable benchmarks" OFF)
 if(FASTFLOAT_BENCHMARKS)
   add_subdirectory(benchmarks)
 else(FASTFLOAT_BENCHMARKS)
-  message(STATUS "Benchmarks are disabled. Set FASTFLOAT_BENCHMARKS to ON to build benchmarks (assumes C++17).")
+  message(STATUS "Benchmarks are disabled. Set FASTFLOAT_BENCHMARKS to ON to build benchmarks (assumes C++23).")
 endif(FASTFLOAT_BENCHMARKS)
 
 
@@ -65,12 +65,7 @@ if(FASTFLOAT_INSTALL)
   set(FASTFLOAT_VERSION_CONFIG "${CMAKE_CURRENT_BINARY_DIR}/module/FastFloatConfigVersion.cmake")
   set(FASTFLOAT_PROJECT_CONFIG "${CMAKE_CURRENT_BINARY_DIR}/module/FastFloatConfig.cmake")
   set(FASTFLOAT_CONFIG_INSTALL_DIR "${CMAKE_INSTALL_DATAROOTDIR}/cmake/FastFloat")
-
-  if(${CMAKE_VERSION} VERSION_LESS "3.14")
-    write_basic_package_version_file("${FASTFLOAT_VERSION_CONFIG}" VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion)
-  else()
-    write_basic_package_version_file("${FASTFLOAT_VERSION_CONFIG}" VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
-  endif()
+  write_basic_package_version_file("${FASTFLOAT_VERSION_CONFIG}" VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
   configure_package_config_file("cmake/config.cmake.in"
                                 "${FASTFLOAT_PROJECT_CONFIG}"
                                 INSTALL_DESTINATION "${FASTFLOAT_CONFIG_INSTALL_DIR}")
