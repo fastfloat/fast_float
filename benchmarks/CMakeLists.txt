@@ -24,19 +24,19 @@ target_link_libraries(bench_hex PRIVATE counters::counters)
 
 set_property(
     TARGET realbenchmark
-    PROPERTY CXX_STANDARD 17)
+    PROPERTY CXX_STANDARD 23)
 set_property(
     TARGET bench_ip
-    PROPERTY CXX_STANDARD 17)
+    PROPERTY CXX_STANDARD 23)
 set_property(
     TARGET bench_uint16
-    PROPERTY CXX_STANDARD 17)
+    PROPERTY CXX_STANDARD 23)
 set_property(
     TARGET bench_int
-    PROPERTY CXX_STANDARD 17)
+    PROPERTY CXX_STANDARD 23)
 set_property(
     TARGET bench_hex
-    PROPERTY CXX_STANDARD 17)
+    PROPERTY CXX_STANDARD 23)
 target_link_libraries(realbenchmark PUBLIC fast_float)
 target_link_libraries(bench_ip PUBLIC fast_float)
 target_link_libraries(bench_uint16 PUBLIC fast_float)
