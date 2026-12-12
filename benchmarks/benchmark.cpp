@@ -25,10 +25,10 @@
 #include <vector>
 #include <locale.h>
 
-template <typename CharT, typename Value>
-Value findmax_fastfloat(std::vector<std::basic_string<CharT>> &s) {
-  Value answer = 0;
-  Value x FASTFLOAT_INDETERMINATE;
+template <typename CharT, typename T>
+T findmax_fastfloat(std::vector<std::basic_string<CharT>> &s) {
+  T answer = 0;
+  T x FASTFLOAT_INDETERMINATE;
   for (auto &st : s) {
     auto [p, ec] = fast_float::from_chars(st.data(), st.data() + st.size(), x);
 

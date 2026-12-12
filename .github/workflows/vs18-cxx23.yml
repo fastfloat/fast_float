@@ -23,6 +23,7 @@ jobs:
           cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}}
           -DFASTFLOAT_CXX_STANDARD=23
           -DFASTFLOAT_TEST=ON
+          -DFASTFLOAT_BENCHMARKS=ON
           -DFASTFLOAT_CONSTEXPR_TESTS=ON
           -DCMAKE_INSTALL_PREFIX:PATH=destination
       - name: build
