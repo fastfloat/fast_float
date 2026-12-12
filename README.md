@@ -270,7 +270,7 @@ Furthermore, we have the following restrictions:
   using a positive or negative zero and the returned `ec` is set to
   `std::errc::result_out_of_range`.
 
-We support Visual Studio, macOS, Linux, freeBSD. We support big and little
+We support Windows (MSVC, Clang), macOS (Apple-clang), Linux (Clang, GCC), freeBSD (Clang, GCC). We support big and little
 endian. We support 32-bit and 64-bit systems.
 
 The results are rounded to the nearest floating-point value, whatever the
