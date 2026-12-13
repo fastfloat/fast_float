@@ -940,34 +940,62 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     return answer;
   }
   // Skip the sign without a branch: mixed signs mispredict.
-  {
-    size_t skip = size_t(*p == UC('-'));
-    if (uint64_t(fmt & chars_format::allow_leading_plus)) {
-      skip |= size_t(*p == UC('+'));
-    }
-    p += skip;
+  size_t skip = size_t(negative);
+  if (uint64_t(fmt & chars_format::allow_leading_plus)) {
+    skip |= size_t(*p == UC('+'));
   }
+  p += skip;
 
   UC const *const start_num = p;
 
-  // Integers without leading zeros fall through instead of entering the loop:
-  // a plain while costs GCC a jump into the loop and a spill.
-  if (p != pend && *p == UC('0')) {
-    do {
-      ++p;
-    } while (p != pend && *p == UC('0'));
-  }
-#ifdef __clang__
-  // Clang otherwise derives the lengths below from loop counters whose setup
-  // every integer pays.
-  if (!cpp20_and_in_constexpr()) {
-    FASTFLOAT_OPAQUE(p);
+#ifdef FASTFLOAT_64BIT
+  // 8 and 16-bit signed types, 1 to 7 digits with eight bytes to read. The
+  // words at first and first + 1 load at once and the sign picks one, so
+  // neither load waits for it; one guard and one branch. Wider types take the
+  // step below: there, failing this test on their 8 or more digits would cost
+  // every such integer.
+  FASTFLOAT_IF_CONSTEXPR17((std::is_signed<T>::value && sizeof(T) <= 2 &&
+                            std::is_same<UC, char>::value)) {
+    if (base == 10 && pend - first >= 9 && !cpp20_and_in_constexpr()) {
+      // Clang otherwise merges them into one load from a chosen address.
+      uint64_t w0 = read8_to_u64(first);
+      uint64_t w1 = read8_to_u64(first + 1);
+      FASTFLOAT_OPAQUE2(w0, w1);
+      // The sign tested again on w0, so that GCC selects on the compare
+      // instead of on a materialized flag.
+      uint8_t const c = uint8_t(w0);
+      uint64_t take_w1 = uint64_t(c == '-');
+      if (uint64_t(fmt & chars_format::allow_leading_plus)) {
+        take_w1 |= uint64_t(c == '+');
+      }
+      uint64_t const val = w0 ^ ((w0 ^ w1) & (uint64_t(0) - take_w1));
+      uint64_t const values = val - from_table(k_30);
+      uint64_t const non_digits =
+          ((val + from_table(k_46)) | values) & from_table(k_80);
+      // The lowest mark past byte 0: a digit first, and a non-digit later.
+      if fastfloat_likely ((non_digits & (uint64_t(0) - non_digits)) > 0x80) {
+        size_t const n = size_t(countr_zero_64(non_digits) >> 3);
+        uint64_t const i = value_of_leading_digits(values, n);
+        answer.ptr = p + n;
+        uint64_t const neg = uint64_t(negative);
+        if (i > uint64_t((std::numeric_limits<T>::max)()) + neg) {
+          answer.ec = std::errc::result_out_of_range;
+          return answer;
+        }
+        answer.ec = std::errc();
+        value = T((i ^ (uint64_t(0) - neg)) + neg);
+        return answer;
+      }
+    }
   }
 #endif
 
-  bool const has_leading_zeros = p > start_num;
+  // Leading zeros are skipped only before the digit loop at the end: the
+  // one-step paths below take them as '0' digits, which add nothing to the
+  // value, and a test here mispredicts on the integer 0.
+  bool has_leading_zeros = false;
 
-  UC const *const start_digits = p;
+  UC const *start_digits = p;
 
   FASTFLOAT_IF_CONSTEXPR17(
       (std::is_same<T, std::uint8_t>::value && sizeof(UC) == 1)) {
@@ -1050,7 +1078,9 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         answer.ptr = first;
         return answer;
       }
-      if (nd > 3) {
+      // 4 digits or more: past 255, unless they start with '0' (leading zeros
+      // are skipped by the loop at the end).
+      if (nd > 3 && *p != UC('0')) {
         const UC *q = p + nd;
         size_t rem = len - nd;
         while (rem) {
@@ -1064,35 +1094,37 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         return answer;
       }
 
+      if (nd <= 3) {
 #ifdef FASTFLOAT_64BIT
-      if (!cpp20_and_in_constexpr()) {
-        uint32_t const v = value_of_digit_lanes(
-            digit_lanes(values),
-            int_luts<>::digit_weights + digit_lanes_weights, nd);
-        answer.ptr = p + nd;
-        if fastfloat_unlikely (v > 255) {
-          answer.ec = std::errc::result_out_of_range;
+        if (!cpp20_and_in_constexpr()) {
+          uint32_t const v = value_of_digit_lanes(
+              digit_lanes(values),
+              int_luts<>::digit_weights + digit_lanes_weights, nd);
+          answer.ptr = p + nd;
+          if fastfloat_unlikely (v > 255) {
+            answer.ec = std::errc::result_out_of_range;
+            return answer;
+          }
+          value = static_cast<T>(v);
+          answer.ec = std::errc();
           return answer;
         }
-        value = static_cast<T>(v);
-        answer.ec = std::errc();
-        return answer;
-      }
 #endif
-      digits ^= 0x30303030u;
-      digits <<= ((4 - nd) * 8);
+        digits ^= 0x30303030u;
+        digits <<= ((4 - nd) * 8);
 
-      uint32_t check = ((digits >> 24) & 0xff) | ((digits >> 8) & 0xff00) |
-                       ((digits << 8) & 0xff0000);
-      if (check > 0x00020505) {
-        answer.ec = std::errc::result_out_of_range;
+        uint32_t check = ((digits >> 24) & 0xff) | ((digits >> 8) & 0xff00) |
+                         ((digits << 8) & 0xff0000);
+        if (check > 0x00020505) {
+          answer.ec = std::errc::result_out_of_range;
+          answer.ptr = p + nd;
+          return answer;
+        }
+        value = static_cast<uint8_t>((0x640a01 * digits) >> 24);
+        answer.ec = std::errc();
         answer.ptr = p + nd;
         return answer;
       }
-      value = static_cast<uint8_t>((0x640a01 * digits) >> 24);
-      answer.ec = std::errc();
-      answer.ptr = p + nd;
-      return answer;
     }
   }
 
@@ -1131,7 +1163,10 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         }
 #endif
         uint32_t digits = read4_to_u32(p);
-        if (is_made_of_four_digits_fast(digits)) {
+        // Four digits, the first not '0' (a borrow from byte 0 then marks
+        // it): leading zeros are skipped by the loop at the end.
+        uint32_t const marks = (digits + 0x46464646u) | (digits - 0x30303031u);
+        if ((marks & 0x80808080u) == 0) {
           uint32_t v = parse_four_digits_unrolled(digits);
           if (len >= 5 && is_integer(p[4])) {
             v = v * 10 + uint32_t(p[4] - '0');
@@ -1163,7 +1198,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
             uint32_t(countr_zero_32(((digits + 0x46464646u) | values) &
                                     0x80808080u)) >>
             3;
-        if (nd != 0) {
+        if (nd - 1 < 3) {
           value = T(value_of_digit_lanes(
               digit_lanes(values),
               int_luts<>::digit_weights + digit_lanes_weights, nd));
@@ -1419,6 +1454,18 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   }
   if (!digits_done) {
+    // The leading zeros, from the start again: the steps above may have taken
+    // some as digits. Integers without them fall through instead of entering
+    // the loop: a plain while costs GCC a jump into the loop and a spill.
+    if (start_num != pend && *start_num == UC('0')) {
+      p = start_num;
+      i = 0;
+      do {
+        ++p;
+      } while (p != pend && *p == UC('0'));
+      has_leading_zeros = true;
+      start_digits = p;
+    }
     if (base == 10) {
       FASTFLOAT_IF_CONSTEXPR17((std::is_same<UC, char>::value)) {
         // loop_parse_if_eight_digits with its constants from the table.
