@@ -6,7 +6,9 @@ on:
 jobs:
   build:
     name: Build on Alpine ${{ matrix.arch }}
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) ships a sudo that ignores -E, so setup-alpine v1
+    # loses its INPUT_* variables ("INPUT_APK_TOOLS_URL: unbound variable").
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         arch:
@@ -24,7 +26,9 @@ jobs:
         uses: jirutka/setup-alpine@v1
         with:
           arch: ${{ matrix.arch }}
-          branch: ${{ matrix.arch == 'riscv64' && 'edge' || 'latest-stable' }}
+          # v3.22 is the last release with apk-tools v2; setup-alpine v1 bootstraps
+          # with apk.static v2, which cannot set up the apk v3 releases.
+          branch: v3.22
           packages: >
             build-base
             cmake

@@ -84,6 +84,12 @@ char const *round_name(int d) {
   }
 }
 
+// Guard against padding regressions that hurt performance.
+// See https://github.com/fastfloat/fast_float/issues/418
+static_assert(sizeof(void *) != 8 ||
+                  sizeof(fast_float::parsed_number_string_t<char>) <= 64,
+              "parsed_number_string_t should fit in 64 bytes");
+
 #define FASTFLOAT_STR(x) #x
 #define SHOW_DEFINE(x) printf("%s='%s'\n", #x, FASTFLOAT_STR(x))
 
@@ -1153,6 +1159,44 @@ TEST_CASE("double.inf") {
          std::errc::result_out_of_range);
 }
 
+// The explicit exponent must be read in full even when it is large, because a
+// long significand can bring it back into range (and a truncated exponent can
+// fall into range by accident). 0.(268435455 zeros)1 is 10^-268435456.
+TEST_CASE("double.long_exponent") {
+  if (sizeof(void *) < 8) {
+    return; // the inputs take 256 MB each
+  }
+  std::string const zeros(268435455, '0');
+
+  struct long_case {
+    std::string input;
+    double expected;
+    std::errc ec;
+  };
+
+  long_case const cases[] = {
+      {"0." + zeros + "1e268435456", 1.0, std::errc()},
+      {"0." + zeros + "1e268435457", 10.0, std::errc()},
+      {"0." + zeros + "1e2684354560", std::numeric_limits<double>::infinity(),
+       std::errc::result_out_of_range},
+      {"1" + zeros + "0e-268435456", 1.0, std::errc()},
+      {"1" + zeros + "0e-2684354560", 0.0, std::errc::result_out_of_range},
+      {"1" + zeros + "0e-99999999999999999999999999", 0.0,
+       std::errc::result_out_of_range},
+      {"0." + zeros + "1e99999999999999999999999999",
+       std::numeric_limits<double>::infinity(), std::errc::result_out_of_range},
+  };
+  for (auto const &c : cases) {
+    double result = 12345.0;
+    auto answer = fast_float::from_chars(
+        c.input.data(), c.input.data() + c.input.size(), result);
+    INFO("input ending in " << c.input.substr(c.input.size() - 16));
+    CHECK(answer.ec == c.ec);
+    CHECK(answer.ptr == c.input.data() + c.input.size());
+    CHECK(result == c.expected);
+  }
+}
+
 TEST_CASE("double.general") {
   verify("0.95000000000000000000", 0.95);
   verify("22250738585072012e-324",
@@ -1515,6 +1559,18 @@ TEST_CASE("double.decimal_point") {
       "154654068035397417906022589503023501937519773030945763173210852507299305"
       "089761582519159720757232455434770912461317493580281734466552734375",
       0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000022250738585072008890245868760858598876504231122409594654935248025624400092282356951787758888037591552642309780950434312085877387158357291821993020294379224223559819827501242041788969571311791082261043971979604000454897391938079198936081525613113376149842043271751033627391549782731594143828136275113838604094249464942286316695429105080201815926642134996606517803095075913058719846423906068637102005108723282784678843631944515866135041223479014792369585208321597621066375401613736583044193603714778355306682834535634005074073040135602968046375918583163124224521599262546494300836851861719422417646455137135420132217031370496583210154654068035397417906022589503023501937519773030945763173210852507299305089761582519159720757232455434770912461317493580281734466552734375);
+}
+
+TEST_CASE("double.hex") {
+  constexpr fast_float::parse_options options{fast_float::chars_format::hex};
+  verify_options("1.921fb54442d18p+1", 0x1.921fb54442d18p+1);
+  verify_options("-a.8p-3", -0xa.8p-3);
+  verify_options("1p-1074", 0x1p-1074);
+  verify_options("1.fffffffffffff7ffffffp1023", 0x1.fffffffffffffp1023);
+  verify_options("1p-1075", 0.0, std::errc::result_out_of_range);
+  verify_options("1.fffffffffffff8p1023",
+                 std::numeric_limits<double>::infinity(),
+                 std::errc::result_out_of_range);
 }
 
 TEST_CASE("float.inf") {
@@ -2277,6 +2333,38 @@ void verify_integer_times_pow10(Int mantissa, int decimal_exponent) {
 }
 } // namespace all_supported_types
 
+#if defined(__SIZEOF_INT128__)
+template <typename Int, typename = void>
+struct has_integer_times_pow10 : std::false_type {};
+
+template <typename Int>
+struct has_integer_times_pow10<
+    Int, std::void_t<decltype(fast_float::integer_times_pow10(Int{}, 0))>>
+    : std::true_type {};
+
+template <typename Float, typename Int, typename = void>
+struct has_typed_integer_times_pow10 : std::false_type {};
+
+template <typename Float, typename Int>
+struct has_typed_integer_times_pow10<
+    Float, Int,
+    std::void_t<decltype(fast_float::integer_times_pow10<Float>(Int{}, 0))>>
+    : std::true_type {};
+
+TEST_CASE("integer_times_pow10 rejects integers wider than 64 bits") {
+  CHECK(has_integer_times_pow10<int64_t>::value);
+  CHECK(has_integer_times_pow10<uint64_t>::value);
+  CHECK(has_typed_integer_times_pow10<float, int64_t>::value);
+  CHECK(has_typed_integer_times_pow10<double, uint64_t>::value);
+  CHECK_FALSE(has_integer_times_pow10<__int128_t>::value);
+  CHECK_FALSE(has_integer_times_pow10<__uint128_t>::value);
+  CHECK_FALSE(has_typed_integer_times_pow10<float, __int128_t>::value);
+  CHECK_FALSE(has_typed_integer_times_pow10<float, __uint128_t>::value);
+  CHECK_FALSE(has_typed_integer_times_pow10<double, __int128_t>::value);
+  CHECK_FALSE(has_typed_integer_times_pow10<double, __uint128_t>::value);
+}
+#endif
+
 TEST_CASE("integer_times_pow10") {
   /* explicitly verifying API with different types of integers */
   // double (the "default" overload)
@@ -2479,6 +2567,10 @@ TEST_CASE("integer_times_pow10") {
     all::verify_integer_times_pow10(12345678901234567890ull, -42);
     all::verify_integer_times_pow10(std::numeric_limits<int64_t>::max(), 42);
     all::verify_integer_times_pow10(std::numeric_limits<int64_t>::max(), -42);
+    // the most negative int64_t has no positive counterpart to negate into
+    all::verify_integer_times_pow10(std::numeric_limits<int64_t>::min(), 0);
+    all::verify_integer_times_pow10(std::numeric_limits<int64_t>::min(), 42);
+    all::verify_integer_times_pow10(std::numeric_limits<int64_t>::min(), -42);
     all::verify_integer_times_pow10(std::numeric_limits<uint64_t>::max(), 42);
     all::verify_integer_times_pow10(std::numeric_limits<uint64_t>::max(), -42);
   }
