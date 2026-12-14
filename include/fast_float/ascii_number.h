@@ -915,6 +915,14 @@ end_of_digits(UC const *p, UC const *const pend) noexcept {
   return p;
 }
 
+// We have to disable -Wc++20-extensions for the [[likely]] and [[unlikely]]
+// attributes, see issue 427.
+#ifdef __clang__
+#pragma clang diagnostic push
+#if (!defined(__APPLE_CC__) && __clang_major__ >= 10) || (__clang_major__ >= 13)
+#pragma clang diagnostic ignored "-Wc++20-extensions"
+#endif
+#endif
 template <typename T, typename UC>
 fastfloat_really_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 parse_int_string(UC const *p, UC const *pend, T &value,
@@ -1592,6 +1600,9 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   answer.ec = std::errc();
   return answer;
 }
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
 
 } // namespace fast_float
 
