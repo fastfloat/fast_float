@@ -747,6 +747,13 @@ parse_number_string_impl(UC const *p, UC const *pend,
       exp_number = int64_t(exp_digits);
       // Longer exponents saturate at 2^59: the significand shifts the exponent
       // by one per digit, far less than 2^59 for any string in memory.
+      // See the comment on -Wc++20-extensions in parse_number_string.
+#ifdef __clang__
+#pragma clang diagnostic push
+#if (!defined(__APPLE_CC__) && __clang_major__ >= 10) || (__clang_major__ >= 13)
+#pragma clang diagnostic ignored "-Wc++20-extensions"
+#endif
+#endif
       if fastfloat_unlikely (p - exp_start > 18) {
         exp_number = 0;
         for (UC const *q = exp_start; q != p; ++q) {
@@ -755,6 +762,9 @@ parse_number_string_impl(UC const *p, UC const *pend,
           }
         }
       }
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
       if (neg_exp) {
         exp_number = -exp_number;
       }
