@@ -268,6 +268,34 @@ template <performance_hints Hints> bool check_integer_times_pow10() {
   return true;
 }
 
+// A byte with its high bit set is not a digit. 0xB0..0xB9 carry the low nibble
+// of '0'..'9', and parse_short_number sets the high bit of every byte to keep
+// borrows apart, which used to make it read those ten bytes as digits:
+// "1\xB05" parsed as 105 with ptr == last, whereas the general parser stops at
+// the byte and returns 1. Compare every byte value against the general parser.
+bool check_high_bytes() {
+  for (int b = 0; b < 256; ++b) {
+    std::string const s = std::string("1") + char(b) + "5";
+    if (!check_all(s)) {
+      std::cerr << "byte 0x" << std::hex << b << std::dec << " mismatch\n";
+      return false;
+    }
+  }
+  // The ten bytes that were misread, with the value and end pointer we expect.
+  for (int b = 0xB0; b <= 0xB9; ++b) {
+    std::string const s = std::string("1") + char(b) + "5";
+    double actual = 0;
+    auto const r = fast_float::from_chars<short_numbers>(
+        s.data(), s.data() + s.size(), actual);
+    if (r.ec != std::errc() || actual != 1.0 || r.ptr != s.data() + 1) {
+      std::cerr << "0xB0..0xB9 still read as digits (0x" << std::hex << b
+                << std::dec << ")\n";
+      return false;
+    }
+  }
+  return true;
+}
+
 // The other overloads still resolve as before.
 bool check_overloads() {
   std::string const input = "-12.5";
@@ -313,7 +341,7 @@ bool check_overloads() {
 } // namespace
 
 int main() {
-  if (!check_overloads() || !check_nearest() ||
+  if (!check_overloads() || !check_nearest() || !check_high_bytes() ||
       !check_integer_times_pow10<sign>() ||
       !check_integer_times_pow10<nearest>() ||
       !check_integer_times_pow10<short_numbers>() ||
