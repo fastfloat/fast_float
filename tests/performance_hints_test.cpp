@@ -268,6 +268,29 @@ template <performance_hints Hints> bool check_integer_times_pow10() {
   return true;
 }
 
+// Bytes with the high bit set, such as 0xB0..0xB9, are not digits.
+bool check_high_bytes() {
+  for (int b = 0; b < 256; ++b) {
+    std::string const s = std::string("1") + char(b) + "5";
+    if (!check_all(s)) {
+      std::cerr << "byte 0x" << std::hex << b << std::dec << " mismatch\n";
+      return false;
+    }
+  }
+  for (int b = 0xB0; b <= 0xB9; ++b) {
+    std::string const s = std::string("1") + char(b) + "5";
+    double actual = 0;
+    auto const r = fast_float::from_chars<short_numbers>(
+        s.data(), s.data() + s.size(), actual);
+    if (r.ec != std::errc() || actual != 1.0 || r.ptr != s.data() + 1) {
+      std::cerr << "0xB0..0xB9 still read as digits (0x" << std::hex << b
+                << std::dec << ")\n";
+      return false;
+    }
+  }
+  return true;
+}
+
 // The other overloads still resolve as before.
 bool check_overloads() {
   std::string const input = "-12.5";
@@ -313,7 +336,7 @@ bool check_overloads() {
 } // namespace
 
 int main() {
-  if (!check_overloads() || !check_nearest() ||
+  if (!check_overloads() || !check_nearest() || !check_high_bytes() ||
       !check_integer_times_pow10<sign>() ||
       !check_integer_times_pow10<nearest>() ||
       !check_integer_times_pow10<short_numbers>() ||
