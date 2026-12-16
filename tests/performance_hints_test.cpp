@@ -310,9 +310,62 @@ bool check_overloads() {
   return true;
 }
 
+// parse_short_number right-aligns the digits with a shift of 8 * (8 - length),
+// where length is the number of characters that are not the decimal point.
+// parse_short_number is in namespace fast_float, so a caller may pass a
+// decimal_point that is also a digit; a one-character input is then all
+// decimal point, length is 0, and the shift would be 64, which is undefined
+// behaviour (UBSan: "shift exponent 64 is too large"). A byte cannot be both a
+// digit and the decimal point, so such an input must be rejected.
+bool check_short_number_shift() {
+  for (int b = 0; b < 256; ++b) {
+    char const c = char(b);
+    uint64_t mantissa = 0;
+    int64_t exponent = 0;
+    bool negative = false;
+    if (fast_float::parse_short_number(&c, &c + 1, c, true, mantissa, exponent,
+                                       negative)) {
+      std::cerr << "parse_short_number accepted its own decimal point (0x"
+                << std::hex << b << std::dec << ")\n";
+      return false;
+    }
+  }
+
+  // The shapes it must still accept, with the mantissa and exponent they give.
+  struct case_t {
+    char const *s;
+    size_t n;
+    char dp;
+    uint64_t mantissa;
+    int64_t exponent;
+  };
+
+  case_t const cases[] = {
+      {"5", 1, '.', 5, 0},     {"-5", 2, '.', 5, 0},
+      {".5", 2, '.', 5, -1},   {"5.", 2, '.', 5, 0},
+      {"5.5", 3, '.', 55, -1}, {"12.5", 4, '.', 125, -1},
+      {"-.5", 3, '.', 5, -1},  {"+5", 2, '.', 5, 0},
+  };
+  for (case_t const &c : cases) {
+    uint64_t mantissa = 0;
+    int64_t exponent = 0;
+    bool negative = false;
+    if (!fast_float::parse_short_number(c.s, c.s + c.n, c.dp, true, mantissa,
+                                        exponent, negative) ||
+        mantissa != c.mantissa || exponent != c.exponent) {
+      std::cerr << "parse_short_number rejected or misread \"" << c.s << "\"\n";
+      return false;
+    }
+  }
+  return true;
+}
+
 } // namespace
 
 int main() {
+  if (!check_short_number_shift()) {
+    return EXIT_FAILURE;
+  }
   if (!check_overloads() || !check_nearest() ||
       !check_integer_times_pow10<sign>() ||
       !check_integer_times_pow10<nearest>() ||

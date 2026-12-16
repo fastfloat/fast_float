@@ -402,9 +402,15 @@ parse_short_number(UC const *p, UC const *pend, UC decimal_point,
   int const lz = leading_zeroes(dot | 1);
   int const last_dot_bit = 63 - lz;
   // We need at least one digit, at most one decimal point (once the last
-  // one is shifted to the top bit, no other remains), and nothing else.
-  if (((digits | dot | (uint64_t(has_sign) << 7)) ^ in_range) |
-      ((dot << lz) & 0x7fffffffffffffff) | uint64_t(digits == 0)) {
+  // one is shifted to the top bit, no other remains), and nothing else. A byte
+  // must not be both a digit and the decimal point, hence the exclusive or: a
+  // caller may pass a decimal_point that is also a digit, and a one-character
+  // input that is both would leave length == 0 below, where the right-alignment
+  // shifts by 64, which is undefined behaviour. Valid digits and dots never
+  // overlap, so this is the same test for them.
+  if (((((digits ^ dot) | (uint64_t(has_sign) << 7)) ^ in_range) |
+       ((dot << lz) & 0x7fffffffffffffff)) |
+      uint64_t(digits == 0)) {
     return false;
   }
   negative = (first == uint8_t('-'));
