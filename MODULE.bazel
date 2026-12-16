@@ -2,7 +2,7 @@
 
 module(
     name = "fast_float",
-    version = "9.0.0",
+    version = "9.0.1",
     compatibility_level = 8,
 )
 
