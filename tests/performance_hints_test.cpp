@@ -268,11 +268,7 @@ template <performance_hints Hints> bool check_integer_times_pow10() {
   return true;
 }
 
-// A byte with its high bit set is not a digit. 0xB0..0xB9 carry the low nibble
-// of '0'..'9', and parse_short_number sets the high bit of every byte to keep
-// borrows apart, which used to make it read those ten bytes as digits:
-// "1\xB05" parsed as 105 with ptr == last, whereas the general parser stops at
-// the byte and returns 1. Compare every byte value against the general parser.
+// Bytes with the high bit set, such as 0xB0..0xB9, are not digits.
 bool check_high_bytes() {
   for (int b = 0; b < 256; ++b) {
     std::string const s = std::string("1") + char(b) + "5";
@@ -281,7 +277,6 @@ bool check_high_bytes() {
       return false;
     }
   }
-  // The ten bytes that were misread, with the value and end pointer we expect.
   for (int b = 0xB0; b <= 0xB9; ++b) {
     std::string const s = std::string("1") + char(b) + "5";
     double actual = 0;

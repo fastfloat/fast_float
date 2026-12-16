@@ -389,12 +389,8 @@ parse_short_number(UC const *p, UC const *pend, UC decimal_point,
   }
   // Per byte, the high bit tells us whether it is one of our n characters.
   uint64_t const in_range = (~uint64_t(0) >> (64 - 8 * n)) & high;
-  // Setting the high bit of each byte prevents borrows between bytes. It does
-  // nothing for a byte that already has it set: a byte >= 0x80 is left as is,
-  // and (x - 0x30) and (x - 0x3a) then stay inside that byte, so 0xB0..0xB9
-  // would read as '0'..'9'. Only an ASCII byte (high bit clear in w) can be a
-  // digit. The other bytes are left out of `digits`, so the final check below
-  // reports them and we fall back to the general parser, as before.
+  // Setting the high bit of each byte prevents borrows between bytes.
+  // Bytes that already have it set, such as 0xB0..0xB9, are not digits.
   uint64_t const ascii = high & ~w;
   uint64_t const x = w | high;
   uint64_t const digits =
