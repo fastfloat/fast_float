@@ -1,21 +1,22 @@
-// Integer parsing reads eight bytes at once when they are available and has a
-// separate path for 0 to 7 digits. Compare fast_float::from_chars with
-// std::from_chars on every digit count, on every byte that may follow the
-// digits, and on every truncation of the input, so that both the eight-byte
-// path and the byte-by-byte path are exercised at each length.
+// Compare fast_float::from_chars with std::from_chars on every digit count,
+// on every byte that may follow the digits, and on every truncation of the
+// input. Exercise the short-input and eight-byte paths at each length.
 #include "fast_float/fast_float.h"
 
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <memory>
 #include <random>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 static size_t checks = 0;
 
-template <typename T> static void check(std::string const &s) {
+template <typename T> static void check(std::string_view s) {
   char const *const first = s.data();
   for (size_t len = 0; len <= s.size(); len++) {
     char const *const last = first + len;
@@ -37,7 +38,7 @@ template <typename T> static void check(std::string const &s) {
   }
 }
 
-static void check_all_types(std::string const &s) {
+static void check_all_types(std::string_view s) {
   check<uint64_t>(s);
   check<int64_t>(s);
   check<uint32_t>(s);
@@ -49,6 +50,12 @@ static void check_all_types(std::string const &s) {
 }
 
 int main() {
+  // Give address sanitizers exactly the storage the parser may read.
+  for (size_t len = 1; len < 8; ++len) {
+    auto const digits = std::make_unique<char[]>(len);
+    std::memcpy(digits.get(), "1234567", len);
+    check_all_types({digits.get(), len});
+  }
   char const *const suffixes[] = {"",     ",",    "]",  ".5",       "e3",
                                   "/",    ":",    " ",  "x",        "\x80",
                                   "\xff", "\x7f", "/:", "123456789"};
