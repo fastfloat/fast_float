@@ -315,11 +315,24 @@ using parse_options = parse_options_t<char>;
 #endif
 
 #ifdef FASTFLOAT_USE_UNLIKELY_ATTR
+#define fastfloat_likely(x) (x) [[likely]]
 #define fastfloat_unlikely(x) (x) [[unlikely]]
 #elif defined(__GNUC__) || defined(__clang__)
+#define fastfloat_likely(x) (__builtin_expect(!!(x), 1))
 #define fastfloat_unlikely(x) (__builtin_expect(!!(x), 0))
 #else
+#define fastfloat_likely(x) (x)
 #define fastfloat_unlikely(x) (x)
+#endif
+
+// Hides the value of x from the optimizer, so that it is computed as written
+// and not regrouped with what follows. A no-op outside GCC and Clang.
+#if defined(__GNUC__) || defined(__clang__)
+#define FASTFLOAT_OPAQUE(x) __asm__("" : "+r"(x))
+#define FASTFLOAT_OPAQUE2(x, y) __asm__("" : "+r"(x), "+r"(y))
+#else
+#define FASTFLOAT_OPAQUE(x) static_cast<void>(0)
+#define FASTFLOAT_OPAQUE2(x, y) static_cast<void>(0)
 #endif
 
 #ifndef FASTFLOAT_ASSERT
@@ -1361,6 +1374,44 @@ template <> constexpr char8_t const *str_const_inf<char8_t>() {
 }
 #endif
 
+// Indexes into int_luts::digit_weights, the table of the integer kernels.
+// A section (*_weights, *_masks, byte_window) is read at section + n for a
+// digit count n, so a kernel's reads share one index; sections overlap where
+// their entries agree. A constant (k_*) is named after its repeated unit
+// (k_30 = 0x3030...30, k_0030_x3 = three 16-bit 0x0030 lanes), its 32-bit
+// lanes (k_10000_1 = 10000 << 32 | 1) or its role (k_1e19).
+// The entries are packed so that each kernel touches few cache lines: line 0
+// serves 1 to 3 characters, line 1 the 8-byte step and the long kernels.
+//
+// byte_window is two entries of 0 then two of ~0: the masks of the 8 to 20
+// character kernels are read from it at byte offsets that grow with n.
+// leading_weights_high + n is leading_weights_low + n - 2, and
+// middle_weights + n (10^max(n - 12, 0)) is head_weights + n - 4.
+enum digit_weights_index : size_t {
+  one_to_three_weights = 0,
+  k_0030_x3 = 4,
+  k_0006_x3 = 5,
+  k_fff0_x3 = 6,
+  k_10000_1 = 7,
+  k_30 = 8,
+  k_46 = 9,
+  k_76 = 10,
+  k_80 = 11,
+  k_00ff = 12,
+  four_to_seven_pair_weights = 12,
+  k_0000ffff = 13,
+  k_1e19 = 15,
+  four_to_seven_pair_masks = 16,
+  four_to_seven_lead_weights = 20,
+  digit_lanes_weights = 27,
+  leading_masks = 32,
+  byte_window = 40,
+  leading_weights_high = 45,
+  middle_weights = 47,
+  leading_weights_low = 47,
+  head_weights = 51
+};
+
 template <typename = void> struct int_luts {
   static constexpr uint8_t chdigit[] = {
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
@@ -1399,6 +1450,90 @@ template <typename = void> struct int_luts {
       10260628712958602189ull, 15943230000000000000ull, 787662783788549761,
       1152921504606846976,     1667889514952984961,     2386420683693101056,
       3379220508056640625,     4738381338321616896};
+
+  // Each entry: the sections (and digit counts n) that read it.
+  alignas(64) static constexpr uint64_t digit_weights[] = {
+      // line 0
+      0,                  // [0] unused
+      0x0001000000000000, // [1] one_to_three_weights 1
+      0x00010000000A0000, // [2] one_to_three_weights 2
+      0x0001000A00640000, // [3] one_to_three_weights 3
+      0x0000003000300030, // [4] k_0030_x3
+      0x0000000600060006, // [5] k_0006_x3
+      0x0000FFF0FFF0FFF0, // [6] k_fff0_x3
+      0x0000271000000001, // [7] k_10000_1
+      // line 1
+      0x3030303030303030, // [8] k_30
+      0x4646464646464646, // [9] k_46
+      0x7676767676767676, // [10] k_76
+      0x8080808080808080, // [11] k_80
+      0x00FF00FF00FF00FF, // [12] k_00ff
+      0x0000FFFF0000FFFF, // [13] k_0000ffff
+      0,                  // [14] unused
+      0x8AC7230489E80000, // [15] k_1e19
+      // line 2
+      100,                // [16] four_to_seven_pair_weights 4
+      100,                // [17] four_to_seven_pair_weights 5
+      0x0000271000000064, // [18] four_to_seven_pair_weights 6
+      0x0000002710000064, // [19] four_to_seven_pair_weights 7
+      0x0000FF0000000000, // [20] four_to_seven_pair_masks 4
+      0x0000FF0000000000, // [21] four_to_seven_pair_masks 5
+      0x0000FF000000FF00, // [22] four_to_seven_pair_masks 6
+      0x0000FF0000FF0000, // [23] four_to_seven_pair_masks 7
+      // line 3
+      0,                  // [24] four_to_seven_lead_weights 4
+      0x0027100000000000, // [25] four_to_seven_lead_weights 5
+      0,                  // [26] four_to_seven_lead_weights 6
+      0x0F42400000000000, // [27] four_to_seven_lead_weights 7
+      0x0001000000000000, // [28] digit_lanes_weights 1
+      0x000A000100000000, // [29] digit_lanes_weights 2
+      0x0064000A00010000, // [30] digit_lanes_weights 3
+      0,                  // [31] unused
+      // line 4
+      0,                  // [32] unused
+      0x000000FF000000FF, // [33] leading_masks 1
+      0x0000FF000000FF00, // [34] leading_masks 2
+      0x000000FF000000FF, // [35] leading_masks 3
+      0x0000FF000000FF00, // [36] leading_masks 4
+      0x000000FF000000FF, // [37] leading_masks 5
+      0x0000FF000000FF00, // [38] leading_masks 6
+      0x000000FF000000FF, // [39] leading_masks 7
+      // line 5
+      0,            // [40] byte_window 0
+      0,            // [41] byte_window 1
+      ~uint64_t(0), // [42] byte_window 2
+      ~uint64_t(0), // [43] byte_window 3
+      0,            // [44] unused
+      0,            // [45] leading_weights_high 0
+      0,            // [46] leading_weights_high 1
+      0,            // [47] leading_weights_high 2, leading_weights_low 0
+      // line 6
+      0x0000010000000000, // [48] leading_weights_high 3, leading_weights_low 1
+      0x0000000100000000, // [49] leading_weights_high 4, leading_weights_low 2
+      0x0000640000000000, // [50] leading_weights_high 5, leading_weights_low 3
+      0x0000006400000000, // [51] leading_weights_high 6, leading_weights_low 4
+      0x0027100000000100, // [52] leading_weights_high 7, leading_weights_low 5
+      0x0000271000000001, // [53] leading_weights_low 6
+      0x0F42400000006400, // [54] leading_weights_low 7
+      1,                  // [55] middle_weights 8
+      // line 7
+      1,     // [56] middle_weights 9
+      1,     // [57] middle_weights 10
+      1,     // [58] middle_weights 11
+      1,     // [59] middle_weights 12, head_weights 8
+      10,    // [60] middle_weights 13, head_weights 9
+      100,   // [61] middle_weights 14, head_weights 10
+      1000,  // [62] middle_weights 15, head_weights 11
+      10000, // [63] middle_weights 16, head_weights 12
+      // line 8
+      100000,              // [64] middle_weights 17, head_weights 13
+      1000000,             // [65] middle_weights 18, head_weights 14
+      10000000,            // [66] middle_weights 19, head_weights 15
+      100000000,           // [67] middle_weights 20, head_weights 16
+      1000000000,          // [68] head_weights 17
+      0x00000002540BE400,  // [69] head_weights 18
+      0x000000174876E800,  // [70] head_weights 19
+      0x000000E8D4A51000}; // [71] head_weights 20
 };
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
@@ -1408,6 +1543,9 @@ template <typename T> constexpr uint8_t int_luts<T>::chdigit[];
 template <typename T> constexpr size_t int_luts<T>::maxdigits_u64[];
 
 template <typename T> constexpr uint64_t int_luts<T>::min_safe_u64[];
+
+template <typename T>
+alignas(64) constexpr uint64_t int_luts<T>::digit_weights[];
 
 #endif
 
