@@ -10,8 +10,9 @@ The fast_float library provides fast header-only implementations for the C++
 from_chars functions for `float` and `double` types as well as integer types.
 These functions convert ASCII strings representing decimal values (e.g.,
 `1.3e10`) into binary types. We provide exact rounding (including round to
-even). In our experience, these `fast_float` functions many times faster than
-comparable number-parsing functions from existing C++ standard libraries.
+nearest with ties to even). In our experience, these `fast_float` functions
+are many times faster than comparable number-parsing functions from existing
+C++ standard libraries.
 
 
 Specifically, `fast_float` provides the following two functions to parse
@@ -138,8 +139,8 @@ The library seeks to follow the C++17 (see
   forbidden (unless `fast_float::chars_format::allow_leading_plus` is set).
 * It is generally impossible to represent a decimal value exactly as binary
   floating-point number (`float` and `double` types). We seek the nearest value.
-  We round to an even mantissa when we are in-between two binary floating-point
-  numbers.
+  We round to an even mantissa when we are halfway in-between two binary
+  floating-point numbers.
 
 Furthermore, we have the following restrictions:
 
@@ -473,7 +474,7 @@ int main() {
 ## Multiplication of an integer by a power of 10
 An integer `W` can be multiplied by a power of ten `10^Q` and
 converted to `double` with correctly rounded value
-(in "round to nearest, tie to even" fashion) using
+(in "round to nearest, ties to even" fashion) using
 `fast_float::integer_times_pow10()`, e.g.:
 ```C++
 const uint64_t W = 12345678901234567;
