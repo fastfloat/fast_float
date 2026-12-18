@@ -72,7 +72,7 @@ read_to_uint(UC const *chars) noexcept {
     }
     return val;
   }
-  T val;
+  T val FASTFLOAT_INDETERMINATE;
   std::memcpy(&val, chars, sizeof(T));
 #if FASTFLOAT_IS_BIG_ENDIAN
   // Need to read as-if the number was in little-endian order.
@@ -667,9 +667,11 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   // Per byte, the high bit tells us whether it is one of our n characters.
   uint64_t const in_range = (~uint64_t(0) >> (64 - 8 * n)) & high;
   // Setting the high bit of each byte prevents borrows between bytes.
+  // Bytes that already have it set, such as 0xB0..0xB9, are not digits.
+  uint64_t const ascii = high & ~w;
   uint64_t const x = w | high;
   uint64_t const digits =
-      ((x - 0x30 * ones) & ~(x - 0x3a * ones) & high) & in_range;
+      ((x - 0x30 * ones) & ~(x - 0x3a * ones) & ascii) & in_range;
   uint64_t const z = w ^ (uint64_t(uint8_t(decimal_point)) * ones);
   uint64_t const dot = ~(((z & ~high) + ~high) | z) & high & in_range;
   uint8_t const first = uint8_t(w);
