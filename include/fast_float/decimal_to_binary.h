@@ -66,6 +66,7 @@ namespace detail {
  *
  * The shift must floor towards negative infinity, as an arithmetic right
  * shift does, but right-shifting a negative value is implementation-defined
+ * FASTFLOAT_CONSTEXPR20 TODO HedgehogInTheCPP
  * before C++20. Biasing the product by 2048 * 65536 keeps the shifted value
  * non-negative without changing the result: the bias is a multiple of 2^16
  * and is removed again after the shift.
@@ -122,7 +123,6 @@ compute_float(am_pow_t q, am_mant_t w) noexcept {
     answer.mantissa = 0;
     return answer;
   }
-
   // At this point in time q is in [powers::smallest_power_of_five,
   // powers::largest_power_of_five].
 

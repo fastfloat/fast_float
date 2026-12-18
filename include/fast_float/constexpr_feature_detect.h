@@ -113,11 +113,9 @@
 
 // C++23 attribute assume()
 #if FASTFLOAT_HAS_CPP_ATTRIBUTE(assume)
-#define FASTFLOAT_ASSUME(expr)                                                 \
-  assert(expr);                                                                \
-  [[assume(expr)]]
+#define FASTFLOAT_ASSUME(expr) FASTFLOAT_ASSERT(expr) [[assume(expr)]]
 #else
-#define FASTFLOAT_ASSUME(expr) assert(expr)
+#define FASTFLOAT_ASSUME(expr) FASTFLOAT_ASSERT(expr)
 #endif
 
 // C++ 20 attribute no_unique_address

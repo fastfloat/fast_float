@@ -320,7 +320,6 @@ int main(int argc, char **argv) {
     fileload(argv[1]);
     return EXIT_SUCCESS;
   }
-
   fileload(std::string(BENCHMARK_DATA_DIR) + "/canada.txt");
   fileload(std::string(BENCHMARK_DATA_DIR) + "/canada_short.txt");
   fileload(std::string(BENCHMARK_DATA_DIR) + "/mesh.txt");

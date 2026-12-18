@@ -39,7 +39,7 @@ constexpr limb_t bigint_limbs = bigint_bits / limb_bits;
 // vector-like type that is allocated on the stack. the entire
 // buffer is pre-allocated, and only the length changes.
 template <limb_t size> struct stackvec {
-  FASTFLOAT_NO_UNIQUE_ADDRESS limb data[size];
+  FASTFLOAT_NO_UNIQUE_ADDRESS limb data[size] FASTFLOAT_INDETERMINATE;
   // we never need more than 150 limbs
   FASTFLOAT_NO_UNIQUE_ADDRESS limb_t length{0};
 
@@ -54,22 +54,22 @@ template <limb_t size> struct stackvec {
 
   // create stack vector from existing limb span.
   FASTFLOAT_CONSTEXPR20 stackvec(limb_span s) noexcept {
-    FASTFLOAT_ASSERT(try_extend(s));
+    FASTFLOAT_ASSUME(try_extend(s));
   }
 
   constexpr limb &operator[](limb_t index) noexcept {
-    FASTFLOAT_DEBUG_ASSERT(index < length);
+    FASTFLOAT_ASSUME(index < length);
     return data[index];
   }
 
   constexpr const limb &operator[](limb_t index) const noexcept {
-    FASTFLOAT_DEBUG_ASSERT(index < length);
+    FASTFLOAT_ASSUME(index < length);
     return data[index];
   }
 
   // index from the end of the container
   constexpr const limb &rindex(limb_t index) const noexcept {
-    FASTFLOAT_DEBUG_ASSERT(index < length);
+    FASTFLOAT_ASSUME(index < length);
     auto rindex = length - index - 1;
     return data[rindex];
   }
@@ -373,6 +373,11 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20 bool large_mul(stackvec<size> &x,
 }
 
 template <typename = void> struct pow5_tables {
+#ifdef FASTFLOAT_64BIT_LIMB
+  static constexpr limb_t small_step = 27;
+#else
+  static constexpr limb_t small_step = 13;
+#endif
   static constexpr limb_t large_step = 135;
   static constexpr uint64_t small_power_of_5[] = {
       1UL,
@@ -512,8 +517,8 @@ struct bigint : pow5_tables<> {
     // For example, we transform (for u8) shifted left 2, to:
     //      b10100100 b01000010
     //      b10 b10010001 b00001000
-    FASTFLOAT_DEBUG_ASSERT(n != 0);
-    FASTFLOAT_DEBUG_ASSERT(n < sizeof(limb) * 8);
+    FASTFLOAT_ASSUME(n != 0);
+    FASTFLOAT_ASSUME(n < sizeof(limb) * 8);
 
     limb_t const shl = n;
     limb_t const shr = limb_bits - shl;
@@ -533,7 +538,7 @@ struct bigint : pow5_tables<> {
 
   // move the limbs left by `n` limbs.
   FASTFLOAT_CONSTEXPR20 bool shl_limbs(limb_t n) noexcept {
-    FASTFLOAT_DEBUG_ASSERT(n != 0);
+    FASTFLOAT_ASSUME(n != 0);
     if (n + vec.len() > vec.capacity()) {
       // we can't shift more than the capacity of the vector.
       return false;
@@ -594,13 +599,13 @@ struct bigint : pow5_tables<> {
 
   // multiply as if by 2 raised to a power.
   FASTFLOAT_CONSTEXPR20 bool pow2(am_pow_t const exp) noexcept {
-    FASTFLOAT_ASSERT(exp >= 0);
+    FASTFLOAT_ASSUME(exp >= 0);
     return shl(static_cast<fast_float::bigint_bits_t>(exp));
   }
 
   // multiply as if by 5 raised to a power.
   FASTFLOAT_CONSTEXPR20 bool pow5(am_pow_t exp) noexcept {
-    FASTFLOAT_ASSERT(exp >= 0);
+    FASTFLOAT_ASSUME(exp >= 0);
     // multiply by a power of 5
     limb_t const large_length = sizeof(large_power_of_5) / sizeof(limb);
     limb_span const large = limb_span(large_power_of_5, large_length);
@@ -608,13 +613,7 @@ struct bigint : pow5_tables<> {
       FASTFLOAT_TRY(large_mul(vec, large));
       exp -= large_step;
     }
-#ifdef FASTFLOAT_64BIT_LIMB
-    limb_t constexpr small_step = 27;
-    limb constexpr max_native = 7450580596923828125UL;
-#else
-    limb_t constexpr small_step = 13;
-    limb constexpr max_native = 1220703125U;
-#endif
+    limb constexpr max_native = small_power_of_5[small_step];
     while (exp >= small_step) {
       FASTFLOAT_TRY(small_mul(vec, max_native));
       exp -= small_step;
@@ -637,7 +636,7 @@ struct bigint : pow5_tables<> {
 
   // multiply as if by 10 raised to a power.
   FASTFLOAT_CONSTEXPR20 bool pow10(am_pow_t exp) noexcept {
-    FASTFLOAT_ASSERT(exp >= 0);
+    FASTFLOAT_ASSUME(exp >= 0);
     FASTFLOAT_TRY(pow5(exp));
     return pow2(exp);
   }

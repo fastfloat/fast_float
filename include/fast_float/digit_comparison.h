@@ -389,7 +389,7 @@ parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
 template <typename T>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa positive_digit_comp(
     bigint &bigmant, adjusted_mantissa am, am_pow_t const exponent) noexcept {
-  FASTFLOAT_ASSERT(bigmant.pow10(exponent));
+  FASTFLOAT_ASSUME(bigmant.pow10(exponent));
   bool truncated;
   am.mantissa = bigmant.hi64(truncated);
   constexpr am_pow_t bias = binary_format<T>::mantissa_explicit_bits() -
@@ -438,12 +438,12 @@ negative_digit_comp(bigint &real_digits, adjusted_mantissa am,
   auto const pow2_exp = theor_exp - real_exp;
   auto const pow5_exp = -real_exp;
   if (pow5_exp != 0) {
-    FASTFLOAT_ASSERT(theor_digits.pow5(pow5_exp));
+    FASTFLOAT_ASSUME(theor_digits.pow5(pow5_exp));
   }
   if (pow2_exp > 0) {
-    FASTFLOAT_ASSERT(theor_digits.pow2(pow2_exp));
+    FASTFLOAT_ASSUME(theor_digits.pow2(pow2_exp));
   } else if (pow2_exp < 0) {
-    FASTFLOAT_ASSERT(real_digits.pow2(-pow2_exp));
+    FASTFLOAT_ASSUME(real_digits.pow2(-pow2_exp));
   }
 
   // compare digits, and use it to direct rounding

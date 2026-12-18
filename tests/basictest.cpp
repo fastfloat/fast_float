@@ -65,19 +65,25 @@ template <typename T> std::string fHexAndDec(T v) {
   return ss.str();
 }
 
-constexpr std::string_view const round_name(int d) {
+/// @see https://en.cppreference.com/w/cpp/numeric/fenv/fegetround
+constexpr static std::string_view round_name(int const d) {
+#define CASE_RETURN_NAME(x)                                                    \
+  case x:                                                                      \
+    return #x
+
   switch (d) {
-  case FE_UPWARD:
-    return "FE_UPWARD";
-  case FE_DOWNWARD:
-    return "FE_DOWNWARD";
-  case FE_TOWARDZERO:
-    return "FE_TOWARDZERO";
-  case FE_TONEAREST:
-    return "FE_TONEAREST";
+    CASE_RETURN_NAME(FE_TONEAREST);
+    CASE_RETURN_NAME(FE_DOWNWARD);
+    CASE_RETURN_NAME(FE_UPWARD);
+    CASE_RETURN_NAME(FE_TOWARDZERO);
   default:
+#if FASTFLOAT_CPLUSPLUS >= 202302
+    std::unreachable();
+#else
     return "UNKNOWN";
+#endif
   }
+#undef CASE_RETURN_NAME
 }
 
 // Guard against padding regressions that hurt performance.
@@ -971,7 +977,11 @@ constexpr void check_basic_test_result(stringtype str, result_type result,
 
   auto copysign = [](double x, double y) -> double {
 #if FASTFLOAT_HAS_BIT_CAST
+<<<<<<< HEAD
     if (fast_float::is_constant_evaluated()) {
+=======
+    if (fast_float::cpp20_and_in_constexpr()) {
+>>>>>>> dd25733fc73159330a883da357632ca517e17703
       using equiv_int = std::make_signed_t<fast_float::equiv_uint_t<double>>;
       auto const i = std::bit_cast<equiv_int>(y);
       if (i < 0) {
@@ -1155,12 +1165,15 @@ TEST_CASE("double.inf") {
          std::errc::result_out_of_range);
 }
 
+<<<<<<< HEAD
 // HedgehogInTheCPP: This test is disabled because it's completely unusful in
 // the real life. It takes a lot of time and memory to run, and it doesn't test
 // anything useful. It just tests that the parser can handle very large
 // exponents, which is not a realistic scenario. If you want to test this, you
 // can enable it, but I don't recommend it.
 #if 0 
+=======
+>>>>>>> dd25733fc73159330a883da357632ca517e17703
 // The explicit exponent must be read in full even when it is large, because a
 // long significand can bring it back into range (and a truncated exponent can
 // fall into range by accident). 0.(268435455 zeros)1 is 10^-268435456.
@@ -1198,7 +1211,10 @@ TEST_CASE("double.long_exponent") {
     CHECK(result == c.expected);
   }
 }
+<<<<<<< HEAD
 #endif // 0
+=======
+>>>>>>> dd25733fc73159330a883da357632ca517e17703
 
 TEST_CASE("double.general") {
   verify("0.95000000000000000000", 0.95);
@@ -2449,7 +2465,11 @@ TEST_CASE("integer_times_pow10") {
 
   for (int mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO, FE_TONEAREST}) {
     fesetround(mode);
+<<<<<<< HEAD
     INFO("fesetround(): " << round_name(mode));
+=======
+    INFO("fesetround(): " << std::string{round_name(mode)});
+>>>>>>> dd25733fc73159330a883da357632ca517e17703
 
     struct Guard {
       ~Guard() { fesetround(FE_TONEAREST); }
@@ -2577,4 +2597,8 @@ TEST_CASE("integer_times_pow10") {
     all::verify_integer_times_pow10(std::numeric_limits<uint64_t>::max(), 42);
     all::verify_integer_times_pow10(std::numeric_limits<uint64_t>::max(), -42);
   }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> dd25733fc73159330a883da357632ca517e17703

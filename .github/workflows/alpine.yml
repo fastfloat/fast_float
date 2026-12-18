@@ -47,7 +47,8 @@ jobs:
         run: |
           cmake \
             -DFASTFLOAT_TEST=ON \
-            -B build
+            -B build \
+            --output-on-failure
         shell: alpine.sh {0}
 
       - name: Build
