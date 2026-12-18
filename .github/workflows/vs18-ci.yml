@@ -19,26 +19,14 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
       - name: configure
-        run: |
-          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DFASTFLOAT_TEST=ON -DCMAKE_INSTALL_PREFIX:PATH=destination
+        run: cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DFASTFLOAT_TEST=ON -DCMAKE_INSTALL_PREFIX:PATH=destination
       - name: build
-        run: |
-          cmake --build build --verbose --config ${{matrix.cfg}} --parallel
+        run: cmake --build build --verbose --config ${{matrix.cfg}} --parallel
       - name: test
-        run: |
-          cd build &&
-          ctest --output-on-failure -C ${{matrix.cfg}}
+        run: cd build && ctest --output-on-failure -C ${{matrix.cfg}}
       - name: install
-        run: |
-          cd build &&
-          cmake --install .
+        run: cd build && cmake --install .
       - name: test install (find)
-        run: |
-          cd tests/installation_tests/find  &&
-          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_INSTALL_PREFIX:PATH=../../../build/destination &&
-          cmake --build build --verbose --config ${{matrix.cfg}} --parallel
+        run: cd tests/installation_tests/find && cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_INSTALL_PREFIX:PATH=../../../build/destination && cmake --build build --verbose --config ${{matrix.cfg}} --parallel
       - name: test install (issue 72)
-        run: |
-          cd tests/installation_tests/issue72_installation  &&
-          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_INSTALL_PREFIX:PATH=../../../build/destination &&
-          cmake --build build --verbose --config ${{matrix.cfg}} --parallel
+        run: cd tests/installation_tests/issue72_installation && cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_INSTALL_PREFIX:PATH=../../../build/destination && cmake --build build --verbose --config ${{matrix.cfg}} --parallel

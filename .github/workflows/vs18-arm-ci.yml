@@ -18,13 +18,9 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
       - name: configure
-        run: |
-          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_CROSSCOMPILING=1 -DFASTFLOAT_TEST=ON
+        run: cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_CROSSCOMPILING=1 -DFASTFLOAT_TEST=ON
       - name: build
-        run: |
-          cmake --build build --verbose --config ${{matrix.cfg}} --parallel
+        run: cmake --build build --verbose --config ${{matrix.cfg}} --parallel
       # disabled because it requires a toolchain
       #- name: test
-      #  run: |
-      #    cd build &&
-      #    ctest --output-on-failure -C ${{matrix.cfg}}
+      #  run: cd build && ctest --output-on-failure -C ${{matrix.cfg}}

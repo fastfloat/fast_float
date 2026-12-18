@@ -19,17 +19,9 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
       - name: Configure
-        run: |
-          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -T ClangCL
-          -DCMAKE_CXX_STANDARD=23
-          -DFASTFLOAT_TEST=ON
-          -DFASTFLOAT_BENCHMARKS=ON
-          -DFASTFLOAT_CONSTEXPR_TESTS=ON
-          -DCMAKE_INSTALL_PREFIX:PATH=destination
+        run: cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -T ClangCL -DCMAKE_CXX_STANDARD=23 -DFASTFLOAT_TEST=ON -DFASTFLOAT_BENCHMARKS=ON -DFASTFLOAT_CONSTEXPR_TESTS=ON -DCMAKE_INSTALL_PREFIX:PATH=destination
       - name: Build
-        run:  |
-          cmake --build build --config ${{matrix.cfg}} --parallel --verbose
+        run: cmake --build build --config ${{matrix.cfg}} --parallel --verbose
       - name: Run basic tests
-        run: |
-          cd build
+        run: cd build
           ctest -C ${{matrix.cfg}} --output-on-failure -R basictest
