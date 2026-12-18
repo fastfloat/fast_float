@@ -39,7 +39,7 @@ template double findmax_fastfloat_hints<assume_nearest, double, char>(
     std::vector<std::string> &);
 template double findmax_fastfloat_hints<assume_nearest, double, char16_t>(
     std::vector<std::u16string> &);
-template double findmax_fastfloat_hints<assume_nearest, float, char>(
+template float findmax_fastfloat_hints<assume_nearest, float, char>(
     std::vector<std::string> &);
-template double findmax_fastfloat_hints<assume_nearest, float, char16_t>(
+template float findmax_fastfloat_hints<assume_nearest, float, char16_t>(
     std::vector<std::u16string> &);
