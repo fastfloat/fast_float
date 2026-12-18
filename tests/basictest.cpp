@@ -977,11 +977,7 @@ constexpr void check_basic_test_result(stringtype str, result_type result,
 
   auto copysign = [](double x, double y) -> double {
 #if FASTFLOAT_HAS_BIT_CAST
-<<<<<<< HEAD
     if (fast_float::is_constant_evaluated()) {
-=======
-    if (fast_float::cpp20_and_in_constexpr()) {
->>>>>>> dd25733fc73159330a883da357632ca517e17703
       using equiv_int = std::make_signed_t<fast_float::equiv_uint_t<double>>;
       auto const i = std::bit_cast<equiv_int>(y);
       if (i < 0) {
