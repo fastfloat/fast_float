@@ -5,7 +5,7 @@ include(FetchContent)
 
 FetchContent_Declare(
   counters
-  GIT_REPOSITORY https://github.com/irainman/counters.git
+  GIT_REPOSITORY https://github.com/HedgehogInTheCPP/counters.git
   GIT_TAG v4.2.0
 )
 

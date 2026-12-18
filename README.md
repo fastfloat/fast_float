@@ -1,12 +1,12 @@
 ## fast_float HE edition number parsing library.
-[![Ubuntu 22.04](https://github.com/irainman/fast_float/actions/workflows/ubuntu22.yml/badge.svg)](https://github.com/irainman/fast_float/actions/workflows/ubuntu22.yml)
-[![Ubuntu 22.04 clang](https://github.com/irainman/fast_float/actions/workflows/ubuntu22-clang.yml/badge.svg)](https://github.com/irainman/fast_float/actions/workflows/ubuntu22-clang.yml)
-[![Ubuntu 24.04](https://github.com/irainman/fast_float/actions/workflows/ubuntu24.yml/badge.svg)](https://github.com/irainman/fast_float/actions/workflows/ubuntu24.yml)
-[![Ubuntu 24.04 C++20](https://github.com/irainman/fast_float/actions/workflows/ubuntu24-cxx20.yml/badge.svg)](https://github.com/irainman/fast_float/actions/workflows/ubuntu24-cxx20.yml)
-[![vs18](https://github.com/irainman/fast_float/actions/workflows/vs18-ci.yml/badge.svg)](https://github.com/irainman/fast_float/actions/workflows/vs18-ci.yml)
-[![vs18 C++23](https://github.com/irainman/fast_float/actions/workflows/vs18-cxx23.yml/badge.svg)](https://github.com/irainman/fast_float/actions/workflows/vs18-cxx23.yml)
-[![vs18 clang](https://github.com/irainman/fast_float/actions/workflows/vs18-clang-ci.yml/badge.svg)](https://github.com/irainman/fast_float/actions/workflows/vs18-clang-ci.yml)
-[![CodeFactor](https://www.codefactor.io/repository/github/irainman/fast_float/badge)](https://www.codefactor.io/repository/github/irainman/fast_float)
+[![Ubuntu 22.04](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22.yml)
+[![Ubuntu 22.04 clang](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22-clang.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22-clang.yml)
+[![Ubuntu 24.04](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24.yml)
+[![Ubuntu 24.04 C++20](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-cxx20.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-cxx20.yml)
+[![vs18](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-ci.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-ci.yml)
+[![vs18 C++23](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-cxx23.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-cxx23.yml)
+[![vs18 clang](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-clang-ci.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-clang-ci.yml)
+[![CodeFactor](https://www.codefactor.io/repository/github/HedgehogInTheCPP/fast_float/badge)](https://www.codefactor.io/repository/github/HedgehogInTheCPP/fast_float)
 
 ## This is a fork of [fast_float](https://github.com/fastfloat/fast_float) Fully made and supported by HedgehogInTheCPP with some additional options, code refactoring and big cleanup to maximize performance, reduce size and improve mainteinability, please give a star to this repo ^^
 
@@ -905,7 +905,7 @@ sufficiently recent version of CMake (3.11 or better at least):
 ```cmake
 FetchContent_Declare(
   fast_float
-  GIT_REPOSITORY https://github.com/irainman/fast_float.git
+  GIT_REPOSITORY https://github.com/HedgehogInTheCPP/fast_float.git
   GIT_TAG tags/v8.6.1
   GIT_SHALLOW TRUE)
 
@@ -921,7 +921,7 @@ You may also use [CPM](https://github.com/cpm-cmake/CPM.cmake), like so:
 ```cmake
 CPMAddPackage(
   NAME fast_float
-  GITHUB_REPOSITORY "irainman/fast_float"
+  GITHUB_REPOSITORY "HedgehogInTheCPP/fast_float"
   GIT_TAG v8.6.1)
 ```
 
@@ -934,7 +934,7 @@ if desired as described in the command line help.
 
 You may directly download automatically generated single-header files:
 
-<https://github.com/irainman/fast_float/releases/download/v8.6.1/fast_float.h>
+<https://github.com/HedgehogInTheCPP/fast_float/releases/download/v8.6.1/fast_float.h>
 
 ## Benchmarking
 
