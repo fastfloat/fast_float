@@ -17,7 +17,7 @@ jobs:
              -DFASTFLOAT_TEST=ON \
              -DFASTFLOAT_CONSTEXPR_TESTS=ON \
              -DFASTFLOAT_BENCHMARKS=ON \
-             -DFASTFLOAT_CXX_STANDARD=20 \
+             -DCMAKE_CXX_STANDARD=20 \
              -DCMAKE_CXX_FLAGS=' -Werror -Wundef '
           cmake --build build20 --parallel
           ( cd build20 ; ctest --output-on-failure )
@@ -27,7 +27,7 @@ jobs:
           cmake -B build23 \
              -DFASTFLOAT_TEST=ON \
              -DFASTFLOAT_FIXEDWIDTH_TESTS=ON \
-             -DFASTFLOAT_CXX_STANDARD=23 \
+             -DCMAKE_CXX_STANDARD=23 \
              -DCMAKE_CXX_FLAGS=' -Werror -Wundef '
           cmake --build build23 --parallel
           ( cd build23 ; ctest --output-on-failure )
