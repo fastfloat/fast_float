@@ -316,7 +316,7 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 // C++26 (P2795R5) and -ftrivial-auto-var-init zero-fill local variables that
 // have no initializer. FASTFLOAT_INDETERMINATE opts a local out of that. Use
 // it only on buffers that the code writes before it reads them.
-#if defined(__has_cpp_attribute) && __cplusplus > 202302L
+#if defined(__has_cpp_attribute)
 #if __has_cpp_attribute(indeterminate)
 #define FASTFLOAT_INDETERMINATE [[indeterminate]]
 #endif
@@ -353,7 +353,7 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 #define fastfloat_likely(x) (x) [[likely]]
 #elif defined(__GNUC__) || defined(__clang__)
 #define fastfloat_unlikely(x) (__builtin_expect(!!(x), 0))
-#define fastfloat_likely (__builtin_expect(!!(x), 1))
+#define fastfloat_likely(x) (__builtin_expect(!!(x), 1))
 #else
 #define fastfloat_unlikely(x) (x)
 #define fastfloat_likely(x) (x)
