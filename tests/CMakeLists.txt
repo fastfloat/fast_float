@@ -12,7 +12,7 @@ option(FASTFLOAT_SUPPLEMENTAL_TESTS "Run supplemental tests" ON)
 
 if (NOT SYSTEM_DOCTEST)
   FetchContent_Declare(doctest
-    GIT_REPOSITORY https://github.com/lemire/doctest.git)
+    GIT_REPOSITORY https://github.com/doctest/doctest.git)
 else ()
   find_package(doctest REQUIRED)
 endif()

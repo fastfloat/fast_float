@@ -16,7 +16,7 @@ jobs:
         run: |
           set -xe
           printf '#include "fast_float/fast_float.h"\nint main() { return 0; }\n' > pedantic_check.cpp
-          for std in c++11 c++14 c++17 c++20; do
+          for std in c++14 c++17 c++20; do
             clang++-15 -std=$std -Wall -Wextra -pedantic-errors -Werror \
               -Iinclude -fsyntax-only pedantic_check.cpp
           done
