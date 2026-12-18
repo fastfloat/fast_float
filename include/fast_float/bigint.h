@@ -28,6 +28,7 @@ constexpr limb_t limb_bits = 32;
 
 typedef span<limb> limb_span;
 
+// FASTFLOAT_CONSTEXPR20 TODO HedgehogInTheCPP
 // number of bits in a bigint. this needs to be at least the number
 // of bits required to store the largest bigint, which is
 // `log2(10**(digits + max_exp))`, or `log2(10**(767 + 342))`, or
@@ -379,21 +380,22 @@ template <typename = void> struct pow5_tables {
   static constexpr limb_t small_step = 13;
 #endif
   static constexpr limb_t large_step = 135;
-  static constexpr uint64_t small_power_of_5[] = {
-      1UL,
-      5UL,
-      25UL,
-      125UL,
-      625UL,
-      3125UL,
-      15625UL,
-      78125UL,
-      390625UL,
-      1953125UL,
-      9765625UL,
-      48828125UL,
-      244140625UL,
-      1220703125UL,
+  static constexpr limb small_power_of_5[] = {
+      1U,
+      5U,
+      25U,
+      125U,
+      625U,
+      3125U,
+      15625U,
+      78125U,
+      390625U,
+      1953125U,
+      9765625U,
+      48828125U,
+      244140625U,
+      1220703125U,
+#ifdef FASTFLOAT_64BIT_LIMB
       6103515625UL,
       30517578125UL,
       152587890625UL,
@@ -408,6 +410,7 @@ template <typename = void> struct pow5_tables {
       298023223876953125UL,
       1490116119384765625UL,
       7450580596923828125UL,
+#endif
   };
 #ifdef FASTFLOAT_64BIT_LIMB
   constexpr static limb large_power_of_5[] = {
@@ -613,7 +616,7 @@ struct bigint : pow5_tables<> {
       FASTFLOAT_TRY(large_mul(vec, large));
       exp -= large_step;
     }
-    limb constexpr max_native = small_power_of_5[small_step];
+    FASTFLOAT_CONSTEXPR20 auto max_native = small_power_of_5[small_step];
     while (exp >= small_step) {
       FASTFLOAT_TRY(small_mul(vec, max_native));
       exp -= small_step;
