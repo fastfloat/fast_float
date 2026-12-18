@@ -429,14 +429,14 @@ bool check_file(std::string file_name) {
   std::cout << "Checking " << file_name << std::endl;
   // We check all rounding directions, for each file.
   for (auto mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO, FE_TONEAREST}) {
-    std::cout << "fesetround to " << round_name(d) << std::endl;
-    fesetround(d);
+    std::cout << "fesetround to " << round_name(mode) << std::endl;
+    fesetround(mode);
     size_t number{0};
     std::fstream newfile(file_name, std::ios::in);
     if (newfile.is_open()) {
       std::string str;
       while (std::getline(newfile, str)) {
-        if (str.size() > 0) {
+        if (!str.empty()) {
 #ifdef __STDCPP_FLOAT16_T__
           // Read 16-bit hex
           uint16_t float16{};
@@ -514,7 +514,7 @@ bool check_file(std::string file_name) {
             std::cout << "parsed as " << fHexAndDec(parsed_16) << std::endl;
             std::cout << "as raw uint16_t, parsed = " << float16_parsed
                       << ", expected = " << float16 << std::endl;
-            std::cout << "fesetround: " << round_name(d) << std::endl;
+            std::cout << "fesetround: " << round_name(mode) << std::endl;
             const bool is_ulfjack =
                 file_name.find("ulfjack") != std::string::npos;
             if (is_ulfjack) {
@@ -531,7 +531,7 @@ bool check_file(std::string file_name) {
             std::cout << "parsed as " << fHexAndDec(parsed_32) << std::endl;
             std::cout << "as raw uint32_t, parsed = " << float32_parsed
                       << ", expected = " << float32 << std::endl;
-            std::cout << "fesetround: " << round_name(d) << std::endl;
+            std::cout << "fesetround: " << round_name(mode) << std::endl;
             fesetround(FE_TONEAREST);
             return false;
           }
@@ -540,7 +540,7 @@ bool check_file(std::string file_name) {
             std::cout << "parsed as " << fHexAndDec(parsed_64) << std::endl;
             std::cout << "as raw uint64_t, parsed = " << float64_parsed
                       << ", expected = " << float64 << std::endl;
-            std::cout << "fesetround: " << round_name(d) << std::endl;
+            std::cout << "fesetround: " << round_name(mode) << std::endl;
             fesetround(FE_TONEAREST);
             return false;
           }
