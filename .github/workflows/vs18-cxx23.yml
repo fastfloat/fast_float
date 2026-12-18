@@ -10,7 +10,7 @@ jobs:
     name: vs18/${{matrix.arch}}/${{matrix.cfg}}
     runs-on: windows-2025
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
           - {gen: Visual Studio 18 2026, arch: Win32, cfg: Release}
@@ -19,7 +19,7 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
       - name: configure
-        run: >-
+        run: |
           cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}}
           -DFASTFLOAT_CXX_STANDARD=23
           -DFASTFLOAT_TEST=ON
@@ -33,3 +33,17 @@ jobs:
         run: |
           cd build &&
           ctest --output-on-failure -C ${{matrix.cfg}}
+      - name: install
+        run: |
+          cd build &&
+          cmake --install .
+      - name: test install (find)
+        run: |
+          cd tests/installation_tests/find  &&
+          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_INSTALL_PREFIX:PATH=../../../build/destination &&
+          cmake --build build --verbose --config ${{matrix.cfg}} --parallel
+      - name: test install (issue 72)
+        run: |
+          cd tests/installation_tests/issue72_installation  &&
+          cmake -S . -B build -G "${{matrix.gen}}" -A ${{matrix.arch}} -DCMAKE_INSTALL_PREFIX:PATH=../../../build/destination &&
+          cmake --build build --verbose --config ${{matrix.cfg}} --parallel

@@ -1,8 +1,8 @@
 name: Alpine Linux
 
 on:
-  push:
-  pull_request:
+  - push
+  - pull_request
 
 permissions:
   contents: read
@@ -23,7 +23,6 @@ jobs:
           - armv7
           - ppc64le
           - riscv64
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -47,15 +46,12 @@ jobs:
         run: |
           cmake \
             -DFASTFLOAT_TEST=ON \
-            -B build \
-            --output-on-failure
+            -B build
         shell: alpine.sh {0}
-
       - name: Build
         run: |
           cmake --build build
         shell: alpine.sh {0}
-
       - name: Test
         run: |
           ctest \
