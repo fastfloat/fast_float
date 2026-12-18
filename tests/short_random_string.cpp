@@ -55,7 +55,7 @@ class RandomEngine {
 public:
   RandomEngine() = delete;
 
-  RandomEngine(uint64_t new_seed) : wyhash64_x_(new_seed) {}
+  explicit RandomEngine(uint64_t new_seed) : wyhash64_x_(new_seed) {}
 
   uint64_t next() {
     // Adapted from https://github.com/wangyi-fudan/wyhash/blob/master/wyhash.h
