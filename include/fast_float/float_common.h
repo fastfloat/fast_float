@@ -567,261 +567,261 @@ fastfloat_inline constexpr limb_t
 countr_zero_generic(uint32_t input_num) noexcept {
   FASTFLOAT_ASSUME(input_num != 0);
   uint_fast16_t last_bit = 0;
-    if (!(input_num & 0x0000FFFF)) {
-      input_num >>= 16;
-      last_bit |= 16;
-    }
-    if (!(input_num & 0x00FF)) {
-      input_num >>= 8;
-      last_bit |= 8;
-    }
-    if (!(input_num & 0x0F)) {
-      input_num >>= 4;
-      last_bit |= 4;
-    }
-    if (!(input_num & 0x3)) {
-      input_num >>= 2;
-      last_bit |= 2;
-    }
-    if (!(input_num & 0x1)) {
-      last_bit |= 1;
-    }
-    return static_cast<limb_t>(last_bit);
+  if (!(input_num & 0x0000FFFF)) {
+    input_num >>= 16;
+    last_bit |= 16;
   }
+  if (!(input_num & 0x00FF)) {
+    input_num >>= 8;
+    last_bit |= 8;
+  }
+  if (!(input_num & 0x0F)) {
+    input_num >>= 4;
+    last_bit |= 4;
+  }
+  if (!(input_num & 0x3)) {
+    input_num >>= 2;
+    last_bit |= 2;
+  }
+  if (!(input_num & 0x1)) {
+    last_bit |= 1;
+  }
+  return static_cast<limb_t>(last_bit);
+}
 
-  /* count trailing zeroes for 32-bit integers */
+/* count trailing zeroes for 32-bit integers */
 fastfloat_inline FASTFLOAT_CONSTEXPR20 limb_t
 countr_zero(uint32_t input_num) noexcept {
-    if (is_constant_evaluated()) {
-      return countr_zero_generic(input_num);
-      }
+  if (is_constant_evaluated()) {
+    return countr_zero_generic(input_num);
+  }
 #ifdef FASTFLOAT_VISUAL_STUDIO
-      unsigned long trailing_zero = 0;
-      if (_BitScanForward(&trailing_zero, input_num)) {
-        return static_cast<limb_t>(trailing_zero);
-      }
-      return 32;
+  unsigned long trailing_zero = 0;
+  if (_BitScanForward(&trailing_zero, input_num)) {
+    return static_cast<limb_t>(trailing_zero);
+  }
+  return 32;
 #else
   return input_num == 0 ? 32 : static_cast<limb_t>(__builtin_ctz(input_num));
 #endif
-    }
+}
 
-    /* count trailing zeroes for a non-zero 64-bit integer */
+/* count trailing zeroes for a non-zero 64-bit integer */
 fastfloat_inline FASTFLOAT_CONSTEXPR20 limb_t countr_zero(uint64_t input_num) {
-      FASTFLOAT_ASSUME(input_num != 0);
-      if (is_constant_evaluated()) {
-        uint32_t const low = uint32_t(input_num);
-        return low != 0 ? countr_zero_generic(low)
-                        : 32 + countr_zero_generic(uint32_t(input_num >> 32));
-          }
+  FASTFLOAT_ASSUME(input_num != 0);
+  if (is_constant_evaluated()) {
+    uint32_t const low = uint32_t(input_num);
+    return low != 0 ? countr_zero_generic(low)
+                    : 32 + countr_zero_generic(uint32_t(input_num >> 32));
+  }
 #ifdef FASTFLOAT_VISUAL_STUDIO
 #if defined(_M_X64) || defined(_M_ARM64)
-          unsigned long trailing_zero = 0;
-          _BitScanForward64(&trailing_zero, input_num);
-          return static_cast<limb_t>(trailing_zero);
+  unsigned long trailing_zero = 0;
+  _BitScanForward64(&trailing_zero, input_num);
+  return static_cast<limb_t>(trailing_zero);
 #else
-          uint32_t const low = uint32_t(input_num);
-          return low != 0 ? countr_zero(low)
-                          : 32 + countr_zero(uint32_t(input_num >> 32));
+  uint32_t const low = uint32_t(input_num);
+  return low != 0 ? countr_zero(low)
+                  : 32 + countr_zero(uint32_t(input_num >> 32));
 #endif
 #else
-          return static_cast<limb_t>(__builtin_ctzll(input_num));
+  return static_cast<limb_t>(__builtin_ctzll(input_num));
 #endif
-        }
+}
 
-        // slow emulation routine for 32-bit
-        fastfloat_inline constexpr uint64_t emulu_generic(uint32_t x,
-                                                          uint32_t y) noexcept {
-          return x * static_cast<uint64_t>(y);
-        }
+// slow emulation routine for 32-bit
+fastfloat_inline constexpr uint64_t emulu_generic(uint32_t x,
+                                                  uint32_t y) noexcept {
+  return x * static_cast<uint64_t>(y);
+}
 
 fastfloat_inline FASTFLOAT_CONSTEXPR20 uint64_t
 umul128_generic(uint64_t ab, uint64_t cd, uint64_t &hi) noexcept {
-          auto ab_shifted = static_cast<uint32_t>(ab >> 32);
-          auto cd_shifted = static_cast<uint32_t>(cd >> 32);
+  auto ab_shifted = static_cast<uint32_t>(ab >> 32);
+  auto cd_shifted = static_cast<uint32_t>(cd >> 32);
 
-          auto ad = emulu_generic(ab_shifted, static_cast<uint32_t>(cd));
+  auto ad = emulu_generic(ab_shifted, static_cast<uint32_t>(cd));
   auto bd = emulu_generic(static_cast<uint32_t>(ab), static_cast<uint32_t>(cd));
-          auto adbc = ad + emulu_generic(static_cast<uint32_t>(ab), cd_shifted);
-          auto adbc_carry = static_cast<uint64_t>(adbc < ad) << 32;
-          auto lo = bd + (adbc << 32);
+  auto adbc = ad + emulu_generic(static_cast<uint32_t>(ab), cd_shifted);
+  auto adbc_carry = static_cast<uint64_t>(adbc < ad) << 32;
+  auto lo = bd + (adbc << 32);
 
-          hi = emulu_generic(ab_shifted, cd_shifted) +
-               static_cast<uint32_t>(adbc >> 32) + adbc_carry +
-               static_cast<uint64_t>(lo < bd);
+  hi = emulu_generic(ab_shifted, cd_shifted) +
+       static_cast<uint32_t>(adbc >> 32) + adbc_carry +
+       static_cast<uint64_t>(lo < bd);
 
-          return lo;
-        }
+  return lo;
+}
 
-        // Compute hi and low parts of 128-bit.
+// Compute hi and low parts of 128-bit.
 fastfloat_inline FASTFLOAT_CONSTEXPR20 uint64_t umul128(uint64_t ab,
                                                         uint64_t cd,
                                                         uint64_t &hi) noexcept {
-          if (is_constant_evaluated()) {
-            return umul128_generic(ab, cd, hi);
-          }
+  if (is_constant_evaluated()) {
+    return umul128_generic(ab, cd, hi);
+  }
 #if defined(_M_ARM64) && !defined(__MINGW32__)
   // ARM64 has native support for 64-bit multiplications, no need to emulate
   // But MinGW on ARM64 doesn't have native support for 64-bit multiplications
-          hi = __umulh(ab, cd);
-          return ab * cd;
+  hi = __umulh(ab, cd);
+  return ab * cd;
 #elif (defined(_WIN64) && !defined(__clang__) && !defined(_M_ARM64) &&         \
        !defined(__GNUC__))
   return _umul128(ab, cd, &hi); // _umul128 not available on ARM64
 #else
   return umul128_generic(ab, cd, hi);
 #endif
-        }
+}
 
-        // Compute 128-bit result.
+// Compute 128-bit result.
 fastfloat_inline FASTFLOAT_CONSTEXPR20 value128
 full_multiplication(uint64_t a, uint64_t b) noexcept {
-          value128 answer;
+  value128 answer;
 #if defined(FASTFLOAT_64BIT) && defined(__SIZEOF_INT128__)
-          __uint128_t r = (static_cast<__uint128_t>(a)) * b;
-          answer.low = static_cast<uint64_t>(r);
-          answer.high = static_cast<uint64_t>(r >> 64);
+  __uint128_t r = (static_cast<__uint128_t>(a)) * b;
+  answer.low = static_cast<uint64_t>(r);
+  answer.high = static_cast<uint64_t>(r >> 64);
 #else
   answer.low = umul128(a, b, answer.high);
 #endif
-          return answer;
-        }
+  return answer;
+}
 
-        struct adjusted_mantissa {
-          FASTFLOAT_NO_UNIQUE_ADDRESS am_mant_t mantissa;
-          FASTFLOAT_NO_UNIQUE_ADDRESS am_pow_t power2;
+struct adjusted_mantissa {
+  FASTFLOAT_NO_UNIQUE_ADDRESS am_mant_t mantissa;
+  FASTFLOAT_NO_UNIQUE_ADDRESS am_pow_t power2;
 
-          constexpr adjusted_mantissa() noexcept : mantissa(0), power2(0) {}
+  constexpr adjusted_mantissa() noexcept : mantissa(0), power2(0) {}
 
-          constexpr bool operator==(adjusted_mantissa const &o) const noexcept {
-            return mantissa == o.mantissa && power2 == o.power2;
-          }
+  constexpr bool operator==(adjusted_mantissa const &o) const noexcept {
+    return mantissa == o.mantissa && power2 == o.power2;
+  }
 
-          constexpr bool operator!=(adjusted_mantissa const &o) const noexcept {
-              return mantissa != o.mantissa || power2 != o.power2;
-            }
-          };
+  constexpr bool operator!=(adjusted_mantissa const &o) const noexcept {
+    return mantissa != o.mantissa || power2 != o.power2;
+  }
+};
 
-          // used by parse_digits_until_19
+// used by parse_digits_until_19
 constexpr am_mant_t minimal_nineteen_digit_integer{1000000000000000000ULL};
 
-          // used for binary_format_lookup_tables<T>::max_mantissa
-          constexpr am_mant_t constant_55555 = 5 * 5 * 5 * 5 * 5;
+// used for binary_format_lookup_tables<T>::max_mantissa
+constexpr am_mant_t constant_55555 = 5 * 5 * 5 * 5 * 5;
 
 template <typename T, typename U = void> struct binary_format_lookup_tables;
 
 template <typename T> struct binary_format : binary_format_lookup_tables<T> {
-            using equiv_uint = equiv_uint_t<T>;
+  using equiv_uint = equiv_uint_t<T>;
 
-            static constexpr am_bits_t mantissa_explicit_bits();
-            static constexpr am_pow_t minimum_exponent();
-            static constexpr am_pow_t infinite_power();
-            static constexpr am_bits_t sign_index();
-            static constexpr am_bits_t
-            min_exponent_fast_path(); // used when fegetround() == FE_TONEAREST
-            static constexpr am_bits_t max_exponent_fast_path();
-            static constexpr am_pow_t max_exponent_round_to_even();
-            static constexpr am_pow_t min_exponent_round_to_even();
+  static constexpr am_bits_t mantissa_explicit_bits();
+  static constexpr am_pow_t minimum_exponent();
+  static constexpr am_pow_t infinite_power();
+  static constexpr am_bits_t sign_index();
+  static constexpr am_bits_t
+  min_exponent_fast_path(); // used when fegetround() == FE_TONEAREST
+  static constexpr am_bits_t max_exponent_fast_path();
+  static constexpr am_pow_t max_exponent_round_to_even();
+  static constexpr am_pow_t min_exponent_round_to_even();
   static constexpr am_mant_t max_mantissa_fast_path(am_pow_t const power);
-            static constexpr am_mant_t
-            max_mantissa_fast_path(); // used when fegetround() == FE_TONEAREST
-            static constexpr bool fast_path_can_overflow();
-            static constexpr bool subnormal_ties_possible();
-            static constexpr am_pow_t largest_power_of_ten();
-            static constexpr am_pow_t smallest_power_of_ten();
-            static constexpr T exact_power_of_ten(am_pow_t const power);
+  static constexpr am_mant_t
+  max_mantissa_fast_path(); // used when fegetround() == FE_TONEAREST
+  static constexpr bool fast_path_can_overflow();
+  static constexpr bool subnormal_ties_possible();
+  static constexpr am_pow_t largest_power_of_ten();
+  static constexpr am_pow_t smallest_power_of_ten();
+  static constexpr T exact_power_of_ten(am_pow_t const power);
   // Returns -10^power if negative is true, and 10^power otherwise, for
   // 0 <= power <= max_exponent_fast_path(). Selecting the sign by indexing
   // avoids a branch on the sign, which is often unpredictable.
-            static constexpr T signed_exact_power_of_ten(am_pow_t const power
+  static constexpr T signed_exact_power_of_ten(am_pow_t const power
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                                         ,
-                                                         bool const negative
+                                               ,
+                                               bool const negative
 #endif
-            );
-            static constexpr am_digits max_digits();
-            static constexpr equiv_uint exponent_mask();
-            static constexpr equiv_uint mantissa_mask();
-            static constexpr equiv_uint hidden_bit_mask();
-          };
+  );
+  static constexpr am_digits max_digits();
+  static constexpr equiv_uint exponent_mask();
+  static constexpr equiv_uint mantissa_mask();
+  static constexpr equiv_uint hidden_bit_mask();
+};
 
-          template <typename U> struct binary_format_lookup_tables<double, U> {
-            // The exact powers of ten, then their negations (see
-            // signed_exact_power_of_ten).
-            static constexpr double powers_of_ten[] = {1e0,
-                                                       1e1,
-                                                       1e2,
-                                                       1e3,
-                                                       1e4,
-                                                       1e5,
-                                                       1e6,
-                                                       1e7,
-                                                       1e8,
-                                                       1e9,
-                                                       1e10,
-                                                       1e11,
-                                                       1e12,
-                                                       1e13,
-                                                       1e14,
-                                                       1e15,
-                                                       1e16,
-                                                       1e17,
-                                                       1e18,
-                                                       1e19,
-                                                       1e20,
-                                                       1e21,
-                                                       1e22
+template <typename U> struct binary_format_lookup_tables<double, U> {
+  // The exact powers of ten, then their negations (see
+  // signed_exact_power_of_ten).
+  static constexpr double powers_of_ten[] = {1e0,
+                                             1e1,
+                                             1e2,
+                                             1e3,
+                                             1e4,
+                                             1e5,
+                                             1e6,
+                                             1e7,
+                                             1e8,
+                                             1e9,
+                                             1e10,
+                                             1e11,
+                                             1e12,
+                                             1e13,
+                                             1e14,
+                                             1e15,
+                                             1e16,
+                                             1e17,
+                                             1e18,
+                                             1e19,
+                                             1e20,
+                                             1e21,
+                                             1e22
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                                       ,
-                                                       -1e0,
-                                                       -1e1,
-                                                       -1e2,
-                                                       -1e3,
-                                                       -1e4,
-                                                       -1e5,
-                                                       -1e6,
-                                                       -1e7,
-                                                       -1e8,
-                                                       -1e9,
-                                                       -1e10,
-                                                       -1e11,
-                                                       -1e12,
-                                                       -1e13,
-                                                       -1e14,
-                                                       -1e15,
-                                                       -1e16,
-                                                       -1e17,
-                                                       -1e18,
-                                                       -1e19,
-                                                       -1e20,
-                                                       -1e21,
-                                                       -1e22
+                                             ,
+                                             -1e0,
+                                             -1e1,
+                                             -1e2,
+                                             -1e3,
+                                             -1e4,
+                                             -1e5,
+                                             -1e6,
+                                             -1e7,
+                                             -1e8,
+                                             -1e9,
+                                             -1e10,
+                                             -1e11,
+                                             -1e12,
+                                             -1e13,
+                                             -1e14,
+                                             -1e15,
+                                             -1e16,
+                                             -1e17,
+                                             -1e18,
+                                             -1e19,
+                                             -1e20,
+                                             -1e21,
+                                             -1e22
 #endif
-            };
+  };
 
-            // Largest integer value v so that (5**index * v) <= 1<<53.
-            // 0x20000000000000 == 1 << 53
-            static constexpr uint64_t max_mantissa[] = {
-                0x20000000000000,
-                0x20000000000000 / 5,
-                0x20000000000000 / (5 * 5),
-                0x20000000000000 / (5 * 5 * 5),
-                0x20000000000000 / (5 * 5 * 5 * 5),
-                0x20000000000000 / (constant_55555),
-                0x20000000000000 / (constant_55555 * 5),
-                0x20000000000000 / (constant_55555 * 5 * 5),
-                0x20000000000000 / (constant_55555 * 5 * 5 * 5),
-                0x20000000000000 / (constant_55555 * 5 * 5 * 5 * 5),
-                0x20000000000000 / (constant_55555 * constant_55555),
-                0x20000000000000 / (constant_55555 * constant_55555 * 5),
-                0x20000000000000 / (constant_55555 * constant_55555 * 5 * 5),
+  // Largest integer value v so that (5**index * v) <= 1<<53.
+  // 0x20000000000000 == 1 << 53
+  static constexpr uint64_t max_mantissa[] = {
+      0x20000000000000,
+      0x20000000000000 / 5,
+      0x20000000000000 / (5 * 5),
+      0x20000000000000 / (5 * 5 * 5),
+      0x20000000000000 / (5 * 5 * 5 * 5),
+      0x20000000000000 / (constant_55555),
+      0x20000000000000 / (constant_55555 * 5),
+      0x20000000000000 / (constant_55555 * 5 * 5),
+      0x20000000000000 / (constant_55555 * 5 * 5 * 5),
+      0x20000000000000 / (constant_55555 * 5 * 5 * 5 * 5),
+      0x20000000000000 / (constant_55555 * constant_55555),
+      0x20000000000000 / (constant_55555 * constant_55555 * 5),
+      0x20000000000000 / (constant_55555 * constant_55555 * 5 * 5),
       0x20000000000000 / (constant_55555 * constant_55555 * 5 * 5 * 5),
       0x20000000000000 / (constant_55555 * constant_55555 * 5 * 5 * 5 * 5),
       0x20000000000000 / (constant_55555 * constant_55555 * constant_55555),
       0x20000000000000 / (constant_55555 * constant_55555 * constant_55555 * 5),
-                0x20000000000000 /
-                    (constant_55555 * constant_55555 * constant_55555 * 5 * 5),
-                0x20000000000000 /
+      0x20000000000000 /
+          (constant_55555 * constant_55555 * constant_55555 * 5 * 5),
+      0x20000000000000 /
           (constant_55555 * constant_55555 * constant_55555 * 5 * 5 * 5),
       0x20000000000000 /
           (constant_55555 * constant_55555 * constant_55555 * 5 * 5 * 5 * 5),
@@ -832,416 +832,254 @@ template <typename T> struct binary_format : binary_format_lookup_tables<T> {
       0x20000000000000 / (constant_55555 * constant_55555 * constant_55555 *
                           constant_55555 * 5 * 5),
       0x20000000000000 / (constant_55555 * constant_55555 * constant_55555 *
-                     constant_55555 * 5 * 5 * 5)};
-          };
+                          constant_55555 * 5 * 5 * 5)};
+};
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
 
-          template <typename U>
+template <typename U>
 constexpr double binary_format_lookup_tables<double, U>::powers_of_ten[];
 
-          template <typename U>
+template <typename U>
 constexpr uint64_t binary_format_lookup_tables<double, U>::max_mantissa[];
 
 #endif
 
-          template <typename U> struct binary_format_lookup_tables<float, U> {
-            static constexpr float powers_of_ten[] = {1e0f,
-                                                      1e1f,
-                                                      1e2f,
-                                                      1e3f,
-                                                      1e4f,
-                                                      1e5f,
-                                                      1e6f,
-                                                      1e7f,
-                                                      1e8f,
-                                                      1e9f,
-                                                      1e10f
+template <typename U> struct binary_format_lookup_tables<float, U> {
+  static constexpr float powers_of_ten[] = {1e0f,
+                                            1e1f,
+                                            1e2f,
+                                            1e3f,
+                                            1e4f,
+                                            1e5f,
+                                            1e6f,
+                                            1e7f,
+                                            1e8f,
+                                            1e9f,
+                                            1e10f
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                                      ,
-                                                      -1e0f,
-                                                      -1e1f,
-                                                      -1e2f,
-                                                      -1e3f,
-                                                      -1e4f,
-                                                      -1e5f,
-                                                      -1e6f,
-                                                      -1e7f,
-                                                      -1e8f,
-                                                      -1e9f,
-                                                      -1e10f
+                                            ,
+                                            -1e0f,
+                                            -1e1f,
+                                            -1e2f,
+                                            -1e3f,
+                                            -1e4f,
+                                            -1e5f,
+                                            -1e6f,
+                                            -1e7f,
+                                            -1e8f,
+                                            -1e9f,
+                                            -1e10f
 #endif
-            };
+  };
 
-            // Largest integer value v so that (5**index * v) <= 1<<24.
-            // 0x1000000 == 1<<24
-            static constexpr uint32_t max_mantissa[] = {
-                0x1000000,
-                0x1000000 / 5,
-                0x1000000 / (5 * 5),
-                0x1000000 / (5 * 5 * 5),
-                0x1000000 / (5 * 5 * 5 * 5),
-                0x1000000 / (constant_55555),
-                0x1000000 / (constant_55555 * 5),
-                0x1000000 / (constant_55555 * 5 * 5),
-                0x1000000 / (constant_55555 * 5 * 5 * 5),
-                0x1000000 / (constant_55555 * 5 * 5 * 5 * 5),
-                0x1000000 / (constant_55555 * constant_55555),
-                0x1000000 / (constant_55555 * constant_55555 * 5)};
-          };
+  // Largest integer value v so that (5**index * v) <= 1<<24.
+  // 0x1000000 == 1<<24
+  static constexpr uint32_t max_mantissa[] = {
+      0x1000000,
+      0x1000000 / 5,
+      0x1000000 / (5 * 5),
+      0x1000000 / (5 * 5 * 5),
+      0x1000000 / (5 * 5 * 5 * 5),
+      0x1000000 / (constant_55555),
+      0x1000000 / (constant_55555 * 5),
+      0x1000000 / (constant_55555 * 5 * 5),
+      0x1000000 / (constant_55555 * 5 * 5 * 5),
+      0x1000000 / (constant_55555 * 5 * 5 * 5 * 5),
+      0x1000000 / (constant_55555 * constant_55555),
+      0x1000000 / (constant_55555 * constant_55555 * 5)};
+};
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
 
-          template <typename U>
+template <typename U>
 constexpr float binary_format_lookup_tables<float, U>::powers_of_ten[];
 
-          template <typename U>
+template <typename U>
 constexpr uint32_t binary_format_lookup_tables<float, U>::max_mantissa[];
 
 #endif
 
-          template <>
+template <>
 inline constexpr am_bits_t binary_format<double>::min_exponent_fast_path() {
 #if (FLT_EVAL_METHOD != 1) && (FLT_EVAL_METHOD != 0)
-              return 0;
+  return 0;
 #else
-return -22;
+  return -22;
 #endif
-            }
+}
 
-            template <>
+template <>
 inline constexpr am_bits_t binary_format<float>::min_exponent_fast_path() {
 #if (FLT_EVAL_METHOD != 1) && (FLT_EVAL_METHOD != 0)
-                return 0;
+  return 0;
 #else
-return -10;
+  return -10;
 #endif
-              }
+}
 
-              template <>
+template <>
 inline constexpr am_bits_t binary_format<double>::mantissa_explicit_bits() {
-                  return 52;
-                }
+  return 52;
+}
 
-                template <>
+template <>
 inline constexpr am_bits_t binary_format<float>::mantissa_explicit_bits() {
-                    return 23;
-                  }
+  return 23;
+}
 
-                  template <>
+template <>
 inline constexpr am_pow_t binary_format<double>::max_exponent_round_to_even() {
-                      return 23;
-                    }
+  return 23;
+}
 
-                    template <>
+template <>
 inline constexpr am_pow_t binary_format<float>::max_exponent_round_to_even() {
-                        return 10;
-                      }
+  return 10;
+}
 
-                      template <>
+template <>
 inline constexpr am_pow_t binary_format<double>::min_exponent_round_to_even() {
-                          return -4;
-                        }
+  return -4;
+}
 
-                        template <>
+template <>
 inline constexpr am_pow_t binary_format<float>::min_exponent_round_to_even() {
-                          return -17;
-                        }
+  return -17;
+}
 
-                        template <>
+template <>
 inline constexpr am_pow_t binary_format<double>::minimum_exponent() {
-                          return -1023;
-                        }
+  return -1023;
+}
 
 template <> inline constexpr am_pow_t binary_format<float>::minimum_exponent() {
-                          return -127;
-                        }
+  return -127;
+}
 
 template <> inline constexpr am_pow_t binary_format<double>::infinite_power() {
-                          return 0x7FF;
-                        }
+  return 0x7FF;
+}
 
 template <> inline constexpr am_pow_t binary_format<float>::infinite_power() {
-                          return 0xFF;
-                        }
+  return 0xFF;
+}
 
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
 
 template <> inline constexpr am_bits_t binary_format<double>::sign_index() {
-                          return 63;
-                        }
+  return 63;
+}
 
 template <> inline constexpr am_bits_t binary_format<float>::sign_index() {
-                          return 31;
-                        }
+  return 31;
+}
 
 #endif
 
-                        template <>
+template <>
 inline constexpr am_bits_t binary_format<double>::max_exponent_fast_path() {
-                            return 22;
-                          }
+  return 22;
+}
 
-                          template <>
+template <>
 inline constexpr am_bits_t binary_format<float>::max_exponent_fast_path() {
-                              return 10;
-                            }
+  return 10;
+}
 
-                            template <>
+template <>
 inline constexpr am_mant_t binary_format<double>::max_mantissa_fast_path() {
-                              return am_mant_t(2) << mantissa_explicit_bits();
-                            }
+  return am_mant_t(2) << mantissa_explicit_bits();
+}
 
-                            template <>
+template <>
 inline constexpr am_mant_t binary_format<float>::max_mantissa_fast_path() {
-                              return am_mant_t(2) << mantissa_explicit_bits();
-                              }
+  return am_mant_t(2) << mantissa_explicit_bits();
+}
 
 // credit: Jakub Jelínek
 #ifdef __STDCPP_FLOAT16_T__
 template <typename U> struct binary_format_lookup_tables<std::float16_t, U> {
   static constexpr std::float16_t powers_of_ten[] = {1e0f16,
-                                                       1e1f16,
-                                                       1e2f16,
-                                                       1e3f16,
-                                                       1e4f16
+                                                     1e1f16,
+                                                     1e2f16,
+                                                     1e3f16,
+                                                     1e4f16
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                                       ,
-                                                       -1e0f16,
-                                                       -1e1f16,
-                                                       -1e2f16,
-                                                       -1e3f16,
-                                                       -1e4f16
+                                                     ,
+                                                     -1e0f16,
+                                                     -1e1f16,
+                                                     -1e2f16,
+                                                     -1e3f16,
+                                                     -1e4f16
 #endif
-                                    };
+  };
 
   // Largest integer value v so that (5**index * v) <= 1<<11.
   // 0x800 == 1<<11
   static constexpr uint16_t max_mantissa[] = {0x800,
-                                    0x800 / 5,
-                                    0x800 / (5 * 5),
-                                    0x800 / (5 * 5 * 5),
-                                    0x800 / (5 * 5 * 5 * 5),
-                                    0x800 / (constant_55555)};
-                              };
+                                              0x800 / 5,
+                                              0x800 / (5 * 5),
+                                              0x800 / (5 * 5 * 5),
+                                              0x800 / (5 * 5 * 5 * 5),
+                                              0x800 / (constant_55555)};
+};
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
 
-                              template <typename U>
-                              constexpr std::float16_t
+template <typename U>
+constexpr std::float16_t
     binary_format_lookup_tables<std::float16_t, U>::powers_of_ten[];
 
-                              template <typename U>
+template <typename U>
 constexpr uint16_t
     binary_format_lookup_tables<std::float16_t, U>::max_mantissa[];
 
 #endif
 
-                              template <>
-                              inline constexpr std::float16_t
+template <>
+inline constexpr std::float16_t
 binary_format<std::float16_t>::exact_power_of_ten(am_pow_t power) {
 #if defined(__clang__)
   // Work around clang bug https://godbolt.org/z/zedh7rrhc
   return (void)powers_of_ten[0], powers_of_ten[power];
 #else
-                                return powers_of_ten[power];
+  return powers_of_ten[power];
 #endif
-                                }
+}
 
-                                template <>
+template <>
 inline constexpr binary_format<std::float16_t>::equiv_uint
-                                binary_format<std::float16_t>::exponent_mask() {
-                                  return 0x7C00;
-                                }
+binary_format<std::float16_t>::exponent_mask() {
+  return 0x7C00;
+}
 
-                                template <>
+template <>
 inline constexpr binary_format<std::float16_t>::equiv_uint
-                                binary_format<std::float16_t>::mantissa_mask() {
-                                  return 0x03FF;
-                                }
+binary_format<std::float16_t>::mantissa_mask() {
+  return 0x03FF;
+}
 
-                                template <>
+template <>
 inline constexpr binary_format<std::float16_t>::equiv_uint
 binary_format<std::float16_t>::hidden_bit_mask() {
-                                  return 0x0400;
-                                }
+  return 0x0400;
+}
 
-                                template <>
+template <>
 inline constexpr am_bits_t
 binary_format<std::float16_t>::max_exponent_fast_path() {
-                                    return 4;
-                                  }
+  return 4;
+}
 
-                                  template <>
-                                  inline constexpr std::float16_t
+template <>
+inline constexpr std::float16_t
 binary_format<std::float16_t>::signed_exact_power_of_ten(am_pow_t const power
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                          ,
-                                          bool const negative
+                                                         ,
+                                                         bool const negative
 #endif
-                                      ) {
-#if defined(__clang__)
-  // Work around clang bug https://godbolt.org/z/zedh7rrhc
-                                    return static_cast<void>(powers_of_ten[0]),
-         powers_of_ten[power
-#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                       + (negative ? max_exponent_fast_path() + 1 : 0)
-#endif
-                                    ];
-#else
-  return powers_of_ten[power
-#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                       + (negative ? max_exponent_fast_path() + 1 : 0)
-#endif
-                                    ];
-#endif
-                                  }
-
-                                  template <>
-                                  inline constexpr am_bits_t
-binary_format<std::float16_t>::mantissa_explicit_bits() {
-                                      return 10;
-                                    }
-
-                                    template <>
-                                    inline constexpr am_mant_t
-binary_format<std::float16_t>::max_mantissa_fast_path() {
-  return am_mant_t(2) << mantissa_explicit_bits();
-                                    }
-
-                                    template <>
-                                    inline constexpr am_mant_t
-binary_format<std::float16_t>::max_mantissa_fast_path(am_pow_t power) {
-                                      // caller is responsible to ensure that
-  FASTFLOAT_ASSUME(power >= 0 && power <= 4);
-#if defined(__clang__)
-  // Work around clang bug https://godbolt.org/z/zedh7rrhc
-  return static_cast<void>(max_mantissa[0]), max_mantissa[power];
-#else
-                                      return max_mantissa[power];
-#endif
-                                    }
-
-                                    template <>
-                                    inline constexpr am_bits_t
-binary_format<std::float16_t>::min_exponent_fast_path() {
-  // w / 10^k with w <= 2^11 and k <= 4 rounds correctly even when evaluated
-  // in float or double first (checked in script/format_parameters.py).
-                                        return -4;
-                                      }
-
-                                      template <>
-inline constexpr am_pow_t
-binary_format<std::float16_t>::max_exponent_round_to_even() {
-                                        return 5;
-                                      }
-
-                                      template <>
-inline constexpr am_pow_t
-binary_format<std::float16_t>::min_exponent_round_to_even() {
-  // -22 covers the normal ties; subnormal ties such as
-  // 2^-25 = 298023223876953125e-25 need q = -25 and q = -26.
-                                        return -26;
-                                      }
-
-                                      template <>
-inline constexpr am_pow_t binary_format<std::float16_t>::minimum_exponent() {
-                                          return -15;
-                                        }
-
-                                        template <>
-inline constexpr am_pow_t binary_format<std::float16_t>::infinite_power() {
-                                          return 0x1F;
-                                        }
-
-#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-
-                                        template <>
-inline constexpr am_bits_t binary_format<std::float16_t>::sign_index() {
-                                          return 15;
-                                        }
-
-#endif
-
-                                        template <>
-                                        inline constexpr am_pow_t
-binary_format<std::float16_t>::largest_power_of_ten() {
-                                            return 4;
-                                          }
-
-                                          template <>
-                                          inline constexpr am_pow_t
-binary_format<std::float16_t>::smallest_power_of_ten() {
-  // (10^19 - 1) * 10^-27 < 2^-25, so any q < -26 rounds to zero.
-                                              return -26;
-                                            }
-
-                                            template <>
-inline constexpr am_digits binary_format<std::float16_t>::max_digits() {
-                                                return 22;
-                                              }
-#endif // __STDCPP_FLOAT16_T__
-
-// credit: Jakub Jelínek
-#ifdef __STDCPP_BFLOAT16_T__
-template <typename U> struct binary_format_lookup_tables<std::bfloat16_t, U> {
-  static constexpr std::bfloat16_t powers_of_ten[] = {1e0bf16,
-                                                                       1e1bf16,
-                                                                       1e2bf16,
-                                                                       1e3bf16
-#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                                                       ,
-                                                                       -1e0bf16,
-                                                                       -1e1bf16,
-                                                                       -1e2bf16,
-                                                                       -1e3bf16
-#endif
-                                                    };
-
-  // Largest integer value v so that (5**index * v) <= 1<<8.
-                                                // 0x100 == 1<<8
-  static constexpr uint16_t max_mantissa[] = {0x100, 0x100 / 5, 0x100 / (5 * 5),
-                                                        0x100 / (5 * 5 * 5),
-                                              0x100 / (5 * 5 * 5 * 5)};
-                                              };
-
-#if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
-
-                                              template <typename U>
-                                              constexpr std::bfloat16_t
-    binary_format_lookup_tables<std::bfloat16_t, U>::powers_of_ten[];
-
-                                              template <typename U>
-constexpr uint16_t
-    binary_format_lookup_tables<std::bfloat16_t, U>::max_mantissa[];
-
-#endif
-
-                                              template <>
-                                              inline constexpr std::bfloat16_t
-binary_format<std::bfloat16_t>::exact_power_of_ten(am_pow_t power) {
-#if defined(__clang__)
-  // Work around clang bug https://godbolt.org/z/zedh7rrhc
-  return (void)powers_of_ten[0], powers_of_ten[power];
-#else
-                                                return powers_of_ten[power];
-#endif
-                                              }
-
-                                              template <>
-                                              inline constexpr am_bits_t
-binary_format<std::bfloat16_t>::max_exponent_fast_path() {
-                                                  return 3;
-                                                }
-
-                                                template <>
-                                                inline constexpr std::bfloat16_t
-binary_format<std::bfloat16_t>::signed_exact_power_of_ten(am_pow_t const power
-#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                                        ,
-                                                        bool const negative
-#endif
-                                                    ) {
+) {
 #if defined(__clang__)
   // Work around clang bug https://godbolt.org/z/zedh7rrhc
   return static_cast<void>(powers_of_ten[0]),
@@ -1249,48 +1087,210 @@ binary_format<std::bfloat16_t>::signed_exact_power_of_ten(am_pow_t const power
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                        + (negative ? max_exponent_fast_path() + 1 : 0)
 #endif
-                                                  ];
+  ];
 #else
   return powers_of_ten[power
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                        + (negative ? max_exponent_fast_path() + 1 : 0)
 #endif
-                                                  ];
+  ];
 #endif
-                                                  }
+}
 
-                                                  template <>
+template <>
+inline constexpr am_bits_t
+binary_format<std::float16_t>::mantissa_explicit_bits() {
+  return 10;
+}
+
+template <>
+inline constexpr am_mant_t
+binary_format<std::float16_t>::max_mantissa_fast_path() {
+  return am_mant_t(2) << mantissa_explicit_bits();
+}
+
+template <>
+inline constexpr am_mant_t
+binary_format<std::float16_t>::max_mantissa_fast_path(am_pow_t power) {
+  // caller is responsible to ensure that
+  FASTFLOAT_ASSUME(power >= 0 && power <= 4);
+#if defined(__clang__)
+  // Work around clang bug https://godbolt.org/z/zedh7rrhc
+  return static_cast<void>(max_mantissa[0]), max_mantissa[power];
+#else
+  return max_mantissa[power];
+#endif
+}
+
+template <>
+inline constexpr am_bits_t
+binary_format<std::float16_t>::min_exponent_fast_path() {
+  // w / 10^k with w <= 2^11 and k <= 4 rounds correctly even when evaluated
+  // in float or double first (checked in script/format_parameters.py).
+  return -4;
+}
+
+template <>
+inline constexpr am_pow_t
+binary_format<std::float16_t>::max_exponent_round_to_even() {
+  return 5;
+}
+
+template <>
+inline constexpr am_pow_t
+binary_format<std::float16_t>::min_exponent_round_to_even() {
+  // -22 covers the normal ties; subnormal ties such as
+  // 2^-25 = 298023223876953125e-25 need q = -25 and q = -26.
+  return -26;
+}
+
+template <>
+inline constexpr am_pow_t binary_format<std::float16_t>::minimum_exponent() {
+  return -15;
+}
+
+template <>
+inline constexpr am_pow_t binary_format<std::float16_t>::infinite_power() {
+  return 0x1F;
+}
+
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+
+template <>
+inline constexpr am_bits_t binary_format<std::float16_t>::sign_index() {
+  return 15;
+}
+
+#endif
+
+template <>
+inline constexpr am_pow_t
+binary_format<std::float16_t>::largest_power_of_ten() {
+  return 4;
+}
+
+template <>
+inline constexpr am_pow_t
+binary_format<std::float16_t>::smallest_power_of_ten() {
+  // (10^19 - 1) * 10^-27 < 2^-25, so any q < -26 rounds to zero.
+  return -26;
+}
+
+template <>
+inline constexpr am_digits binary_format<std::float16_t>::max_digits() {
+  return 22;
+}
+#endif // __STDCPP_FLOAT16_T__
+
+// credit: Jakub Jelínek
+#ifdef __STDCPP_BFLOAT16_T__
+template <typename U> struct binary_format_lookup_tables<std::bfloat16_t, U> {
+  static constexpr std::bfloat16_t powers_of_ten[] = {1e0bf16,
+                                                      1e1bf16,
+                                                      1e2bf16,
+                                                      1e3bf16
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                      ,
+                                                      -1e0bf16,
+                                                      -1e1bf16,
+                                                      -1e2bf16,
+                                                      -1e3bf16
+#endif
+  };
+
+  // Largest integer value v so that (5**index * v) <= 1<<8.
+  // 0x100 == 1<<8
+  static constexpr uint16_t max_mantissa[] = {0x100, 0x100 / 5, 0x100 / (5 * 5),
+                                              0x100 / (5 * 5 * 5),
+                                              0x100 / (5 * 5 * 5 * 5)};
+};
+
+#if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
+
+template <typename U>
+constexpr std::bfloat16_t
+    binary_format_lookup_tables<std::bfloat16_t, U>::powers_of_ten[];
+
+template <typename U>
+constexpr uint16_t
+    binary_format_lookup_tables<std::bfloat16_t, U>::max_mantissa[];
+
+#endif
+
+template <>
+inline constexpr std::bfloat16_t
+binary_format<std::bfloat16_t>::exact_power_of_ten(am_pow_t power) {
+#if defined(__clang__)
+  // Work around clang bug https://godbolt.org/z/zedh7rrhc
+  return (void)powers_of_ten[0], powers_of_ten[power];
+#else
+  return powers_of_ten[power];
+#endif
+}
+
+template <>
+inline constexpr am_bits_t
+binary_format<std::bfloat16_t>::max_exponent_fast_path() {
+  return 3;
+}
+
+template <>
+inline constexpr std::bfloat16_t
+binary_format<std::bfloat16_t>::signed_exact_power_of_ten(am_pow_t const power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                                          ,
+                                                          bool const negative
+#endif
+) {
+#if defined(__clang__)
+  // Work around clang bug https://godbolt.org/z/zedh7rrhc
+  return static_cast<void>(powers_of_ten[0]),
+         powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
+#else
+  return powers_of_ten[power
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                       + (negative ? max_exponent_fast_path() + 1 : 0)
+#endif
+  ];
+#endif
+}
+
+template <>
 inline constexpr binary_format<std::bfloat16_t>::equiv_uint
 binary_format<std::bfloat16_t>::exponent_mask() {
-                                                    return 0x7F80;
-                                                  }
+  return 0x7F80;
+}
 
-                                                  template <>
+template <>
 inline constexpr binary_format<std::bfloat16_t>::equiv_uint
 binary_format<std::bfloat16_t>::mantissa_mask() {
-                                                    return 0x007F;
-                                                  }
+  return 0x007F;
+}
 
-                                                  template <>
+template <>
 inline constexpr binary_format<std::bfloat16_t>::equiv_uint
 binary_format<std::bfloat16_t>::hidden_bit_mask() {
-                                                    return 0x0080;
-                                                  }
+  return 0x0080;
+}
 
-                                                  template <>
-                                                  inline constexpr am_bits_t
+template <>
+inline constexpr am_bits_t
 binary_format<std::bfloat16_t>::mantissa_explicit_bits() {
-                                                      return 7;
-                                                    }
+  return 7;
+}
 
-                                                    template <>
-                                                    inline constexpr am_mant_t
+template <>
+inline constexpr am_mant_t
 binary_format<std::bfloat16_t>::max_mantissa_fast_path() {
   return am_mant_t(2) << mantissa_explicit_bits();
-                                                    }
+}
 
-                                                    template <>
-                                                    inline constexpr am_mant_t
+template <>
+inline constexpr am_mant_t
 binary_format<std::bfloat16_t>::max_mantissa_fast_path(am_pow_t power) {
   // caller is responsible to ensure that
   FASTFLOAT_ASSUME(power >= 0 && power <= 3);
@@ -1300,63 +1300,63 @@ binary_format<std::bfloat16_t>::max_mantissa_fast_path(am_pow_t power) {
 #else
   return max_mantissa[power];
 #endif
-                                                    }
+}
 
-                                                    template <>
-                                                    inline constexpr am_bits_t
+template <>
+inline constexpr am_bits_t
 binary_format<std::bfloat16_t>::min_exponent_fast_path() {
   // Same argument as for std::float16_t (w <= 2^8, k <= 3).
-                                                        return -3;
-                                                      }
+  return -3;
+}
 
-                                                      template <>
+template <>
 inline constexpr am_pow_t
 binary_format<std::bfloat16_t>::max_exponent_round_to_even() {
-                                                        return 3;
-                                                      }
+  return 3;
+}
 
-                                                      template <>
+template <>
 inline constexpr am_pow_t
 binary_format<std::bfloat16_t>::min_exponent_round_to_even() {
-                                                        return -24;
-                                                      }
+  return -24;
+}
 
-                                                      template <>
+template <>
 inline constexpr am_pow_t binary_format<std::bfloat16_t>::minimum_exponent() {
-                                                          return -127;
-                                                        }
+  return -127;
+}
 
-                                                        template <>
+template <>
 inline constexpr am_pow_t binary_format<std::bfloat16_t>::infinite_power() {
-                                                          return 0xFF;
-                                                        }
+  return 0xFF;
+}
 
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
 
-                                                        template <>
+template <>
 inline constexpr am_bits_t binary_format<std::bfloat16_t>::sign_index() {
-                                                          return 15;
-                                                        }
+  return 15;
+}
 
 #endif
 
-                                                        template <>
-                                                        inline constexpr am_pow_t
+template <>
+inline constexpr am_pow_t
 binary_format<std::bfloat16_t>::largest_power_of_ten() {
-                                                            return 38;
-                                                          }
+  return 38;
+}
 
-                                                          template <>
-                                                          inline constexpr am_pow_t
+template <>
+inline constexpr am_pow_t
 binary_format<std::bfloat16_t>::smallest_power_of_ten() {
   // (10^19 - 1) * 10^-60 < 2^-134, so any q < -59 rounds to zero.
-                                                              return -59;
-                                                            }
+  return -59;
+}
 
-                                                            template <>
+template <>
 inline constexpr am_digits binary_format<std::bfloat16_t>::max_digits() {
-                                                                return 98;
-                                                              }
+  return 98;
+}
 #endif // __STDCPP_BFLOAT16_T__
 
 // Whether Clinger's fast path can overflow: only for std::float16_t or smaller,
@@ -1366,7 +1366,7 @@ inline constexpr bool binary_format<T>::fast_path_can_overflow() {
   return static_cast<double>(max_mantissa_fast_path()) *
              static_cast<double>(exact_power_of_ten(max_exponent_fast_path())) >
          static_cast<double>(std::numeric_limits<T>::max());
-                                                                }
+}
 
 // A subnormal needs w * 10^q < 2^(minimum_exponent() + 1), so q is at most
 // (minimum_exponent() + 1) * log10(2), with 1233/4096 < log10(2). Only
