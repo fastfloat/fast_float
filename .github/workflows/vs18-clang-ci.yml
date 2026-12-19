@@ -23,5 +23,5 @@ jobs:
       - name: Build
         run: cmake --build build --config ${{matrix.cfg}} --parallel --verbose
       - name: Run basic tests
-        run: cd build
-          ctest -C ${{matrix.cfg}} --output-on-failure -R basictest
+        working-directory: build
+        run: ctest -C ${{matrix.cfg}} --output-on-failure -R basictest
