@@ -1,6 +1,5 @@
-# FetchContent requires cmake >=3.11
-# see https://cmake.org/cmake/help/v3.11/module/FetchContent.html
-cmake_minimum_required(VERSION 3.11 FATAL_ERROR)
+# Old legacy supported
+cmake_minimum_required(VERSION 3.31 FATAL_ERROR)
 
 include(FetchContent)
 
@@ -13,7 +12,7 @@ option(FASTFLOAT_SUPPLEMENTAL_TESTS "Run supplemental tests" ON)
 
 if (NOT SYSTEM_DOCTEST)
   FetchContent_Declare(doctest
-    GIT_REPOSITORY https://github.com/lemire/doctest.git)
+    GIT_REPOSITORY https://github.com/doctest/doctest.git)
 else ()
   find_package(doctest REQUIRED)
 endif()
@@ -23,9 +22,6 @@ if (FASTFLOAT_SUPPLEMENTAL_TESTS)
     GIT_TAG origin/main)
 endif()
 
-
-# FetchContent_MakeAvailable() was only introduced in 3.14
-# https://cmake.org/cmake/help/v3.14/release/3.14.html#modules
 if (NOT SYSTEM_DOCTEST)
   FetchContent_MakeAvailable(doctest)
 endif()

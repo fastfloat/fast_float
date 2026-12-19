@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.15)
+# Old legacy supported
+cmake_minimum_required(VERSION 3.31 FATAL_ERROR)
 
 project(test_install VERSION 0.1.0 LANGUAGES CXX)
 

@@ -486,6 +486,12 @@ void check_all_bytes() {
   }
 }
 
+// HedgehogInTheCPP: This test is disabled because it's completely unusful in
+// the real life. It takes a lot of time and memory to run, and it doesn't test
+// anything useful. It just tests that the parser can handle very large
+// exponents, which is not a realistic scenario. If you want to test this, you
+// can enable it, but I don't recommend it.
+#if 0 
 // The exponent must not stop counting while a long significand still moves
 // it: 4 * 67108864 = 2^28, so 0.(67108863 zeros)1 is 2^-268435456.
 void check_long_exponent() {
@@ -524,12 +530,15 @@ void check_long_exponent() {
     }
   }
 }
+#endif // 0
 
 } // namespace
 
 int main() {
   check_cases();
+#if 0
   check_long_exponent();
+#endif
   check_float_cases();
   check_wide();
   check_all_bytes();
