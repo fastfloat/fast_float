@@ -9,8 +9,8 @@
 The fast_float library provides fast header-only implementations for the C++
 from_chars functions for `float` and `double` types as well as integer types.
 These functions convert ASCII strings representing decimal values (e.g.,
-`1.3e10`) into binary types. We provide exact rounding (including round to
-even). In our experience, these `fast_float` functions many times faster than
+`1.3e10`) into binary types. We provide correct rounding (to nearest, ties to
+even). In our experience, these `fast_float` functions are many times faster than
 comparable number-parsing functions from existing C++ standard libraries.
 
 
@@ -41,10 +41,10 @@ struct from_chars_result {
 
 It parses the character sequence `[first, last)` for a number. It parses
 floating-point numbers expecting a locale-independent format equivalent to the
-C++17 from_chars function. The resulting floating-point value is the closest
-floating-point values (using either `float` or `double`), using the "round to
-even" convention for values that would otherwise fall right in-between two
-values. That is, we provide exact parsing according to the IEEE standard.
+C++17 from_chars function. The resulting value is the closest floating-point
+value (using either `float` or `double`). When the input falls exactly halfway
+between two floating-point values, we pick the one with the even mantissa ("ties
+to even"). That is, we provide exact parsing according to the IEEE standard.
 
 Given a successful parse, the pointer (`ptr`) in the returned value is set to
 point right after the parsed number, and the `value` referenced is set to the
@@ -136,10 +136,10 @@ The library seeks to follow the C++17 (see
   `fast_float::chars_format::skip_white_space` is set).
 * [A leading `+` sign](https://en.cppreference.com/w/cpp/utility/from_chars) is
   forbidden (unless `fast_float::chars_format::allow_leading_plus` is set).
-* It is generally impossible to represent a decimal value exactly as binary
+* It is generally impossible to represent a decimal value exactly as a binary
   floating-point number (`float` and `double` types). We seek the nearest value.
-  We round to an even mantissa when we are in-between two binary floating-point
-  numbers.
+  When the decimal value is exactly halfway between two binary floating-point
+  numbers, we round to the even mantissa.
 
 Furthermore, we have the following restrictions:
 
@@ -473,7 +473,7 @@ int main() {
 ## Multiplication of an integer by a power of 10
 An integer `W` can be multiplied by a power of ten `10^Q` and
 converted to `double` with correctly rounded value
-(in "round to nearest, tie to even" fashion) using
+(in "round to nearest, ties to even" fashion) using
 `fast_float::integer_times_pow10()`, e.g.:
 ```C++
 const uint64_t W = 12345678901234567;
