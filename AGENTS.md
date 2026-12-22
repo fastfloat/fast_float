@@ -15,3 +15,8 @@ documented API: look at the callers, as they may already exclude the problematic
 input. Include a short program that calls only documented functions and shows
 the wrong behavior. If you cannot write one, do not open an issue or a pull
 request.
+
+## Pull requests
+
+Before submitting a pull request, a human being must have read and approved the
+code.
