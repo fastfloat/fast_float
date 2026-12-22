@@ -388,11 +388,15 @@ from_chars_short(UC const *first, UC const *last, T &value, chars_format fmt,
   // JSON and JavaScript have stricter rules (e.g., no "01" or "5."), and
   // hexadecimal numbers have their own parser. The short parser cannot tell a
   // decimal point that is a digit (e.g., V8 passes '0' so that parseInt stops
-  // after the integer part) from the digit itself.
+  // after the integer part) from the digit itself. Nor does it know that the
+  // usual parser skips leading white space and reads a leading sign before it
+  // looks for the decimal point: with '-' as decimal point, "-5" is -5.
   if (!uint64_t(fmt & chars_format::fixed) ||
       uint64_t(fmt &
                (basic_json_fmt | basic_javascript_fmt | chars_format::hex)) ||
-      is_integer(decimal_point) || first == last) {
+      is_integer(decimal_point) || decimal_point == UC('-') ||
+      decimal_point == UC('+') || fast_float::is_space(decimal_point) ||
+      first == last) {
     return false;
   }
   // A number starts with a digit, a sign or the decimal point. Other inputs,
