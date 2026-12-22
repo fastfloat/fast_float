@@ -83,8 +83,11 @@ bool same_result(std::basic_string<UC> const &s, chars_format fmt) {
     return false;
   }
   // A comma as decimal point, and a digit: V8 passes '0' so that parseInt
-  // stops after the integer part.
-  for (UC const decimal_point : {UC(','), UC('0'), UC('5')}) {
+  // stops after the integer part. Also characters that the usual parser reads
+  // as something else before it looks for a decimal point: a sign, and white
+  // space with skip_white_space ("-5" is -5 even with '-' as decimal point).
+  for (UC const decimal_point :
+       {UC(','), UC('0'), UC('5'), UC('-'), UC('+'), UC(' '), UC('\t')}) {
     fast_float::parse_options_t<UC> const options(fmt, decimal_point);
     expected = T(-12345);
     actual = T(-12345);
