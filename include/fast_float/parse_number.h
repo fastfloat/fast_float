@@ -375,6 +375,17 @@ clinger_fast_path_impl(uint64_t mantissa, int64_t exponent, bool is_negative,
 }
 
 namespace detail {
+// Same as is_integer(c) || c == UC('+') || c == UC('-') || is_space(c), as a
+// single bit test: these characters are all less than 64. A negative code unit
+// becomes a large unsigned value.
+template <typename UC>
+fastfloat_really_inline constexpr bool is_digit_sign_or_space(UC c) noexcept {
+  // bits 9 to 13 (\t, \n, \v, \f, \r), 32 (space), 43 (+), 45 (-) and
+  // 48 to 57 (0 to 9)
+  return uint64_t(c) < 64 &&
+         ((UINT64_C(0x03ff280100003e00) >> (uint64_t(c) & 63)) & 1) != 0;
+}
+
 // performance_hints::short_numbers. Returns false if the input does not fit.
 template <typename T, typename UC, performance_hints Hints>
 fastfloat_really_inline FASTFLOAT_CONSTEXPR20 bool
@@ -394,9 +405,7 @@ from_chars_short(UC const *first, UC const *last, T &value, chars_format fmt,
   if (!uint64_t(fmt & chars_format::fixed) ||
       uint64_t(fmt &
                (basic_json_fmt | basic_javascript_fmt | chars_format::hex)) ||
-      is_integer(decimal_point) || decimal_point == UC('-') ||
-      decimal_point == UC('+') || fast_float::is_space(decimal_point) ||
-      first == last) {
+      is_digit_sign_or_space(decimal_point) || first == last) {
     return false;
   }
   // A number starts with a digit, a sign or the decimal point. Other inputs,
