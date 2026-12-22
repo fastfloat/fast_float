@@ -338,7 +338,57 @@ bool check_overloads() {
 
 } // namespace
 
+// The short path must leave some decimal points to the usual parser: check the
+// test for these characters, and the results with every char as decimal point.
+template <typename UC> bool check_decimal_point_class() {
+  for (int i = -256; i < 512; i++) {
+    UC const c = UC(i);
+    bool const expected = fast_float::is_integer(c) || c == UC('+') ||
+                          c == UC('-') || fast_float::is_space(c);
+    if (fast_float::detail::is_digit_sign_or_space(c) != expected) {
+      std::cerr << "is_digit_sign_or_space: wrong for " << i << " (char size "
+                << sizeof(UC) << ")\n";
+      return false;
+    }
+  }
+  return true;
+}
+
+template <typename T> bool check_all_decimal_points() {
+  for (int i = 0; i < 256; i++) {
+    char const c = char(i);
+    std::string const point(1, c);
+    for (std::string const &s :
+         {std::string("5"), std::string("-5"), std::string("+5"),
+          std::string(" 5"), point, point + "5", "5" + point, "1" + point + "5",
+          "-" + point + "5", "-1" + point + "5"}) {
+      for (chars_format const fmt : formats) {
+        fast_float::parse_options_t<char> const options(fmt, c);
+        T expected = T(-12345);
+        T actual = T(-12345);
+        auto const r1 = fast_float::from_chars_advanced(
+            s.data(), s.data() + s.size(), expected, options);
+        auto const r2 = fast_float::from_chars_advanced<short_numbers>(
+            s.data(), s.data() + s.size(), actual, options);
+        if (!same(s, r1, expected, r2, actual, "all decimal points", fmt)) {
+          std::cerr << "decimal point: " << i << "\n";
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 int main() {
+  if (!check_decimal_point_class<char>() ||
+      !check_decimal_point_class<wchar_t>() ||
+      !check_decimal_point_class<char16_t>() ||
+      !check_decimal_point_class<char32_t>() ||
+      !check_all_decimal_points<double>() ||
+      !check_all_decimal_points<float>()) {
+    return EXIT_FAILURE;
+  }
   if (!check_overloads() || !check_nearest() || !check_high_bytes() ||
       !check_integer_times_pow10<sign>() ||
       !check_integer_times_pow10<nearest>() ||
