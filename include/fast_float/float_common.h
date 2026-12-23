@@ -1277,7 +1277,7 @@ to_float(bool negative, adjusted_mantissa am, T &value) {
 }
 
 template <typename = void> struct space_lut {
-  static constexpr bool value[] = {
+  static constexpr bool value[256] = {
       0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1362,7 +1362,7 @@ template <> constexpr char8_t const *str_const_inf<char8_t>() {
 #endif
 
 template <typename = void> struct int_luts {
-  static constexpr uint8_t chdigit[] = {
+  static constexpr uint8_t chdigit[256] = {
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
@@ -1382,11 +1382,11 @@ template <typename = void> struct int_luts {
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
       255};
 
-  static constexpr size_t maxdigits_u64[] = {
+  static constexpr size_t maxdigits_u64[35] = {
       64, 41, 32, 28, 25, 23, 22, 21, 20, 19, 18, 18, 17, 17, 16, 16, 16, 16,
       15, 15, 15, 15, 14, 14, 14, 14, 14, 14, 14, 13, 13, 13, 13, 13, 13};
 
-  static constexpr uint64_t min_safe_u64[] = {
+  static constexpr uint64_t min_safe_u64[35] = {
       9223372036854775808ull,  12157665459056928801ull, 4611686018427387904,
       7450580596923828125,     4738381338321616896,     3909821048582988049,
       9223372036854775808ull,  12157665459056928801ull, 10000000000000000000ull,

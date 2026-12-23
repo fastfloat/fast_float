@@ -1108,6 +1108,36 @@ void basic_test(float val) {
 #define verify_options verify_options_runtime
 #endif
 
+#if defined(FASTFLOAT_CONSTEXPR_TESTS)
+// Parsing integers, or parsing with skip_white_space, reads lookup tables at
+// compile time. Clang rejects these reads when the tables are declared without
+// a bound (issue 456, llvm/llvm-project#75108).
+template <typename T>
+constexpr T constexpr_parse_integer(std::string_view str, int base) {
+  T value = 0;
+  auto answer =
+      fast_float::from_chars(str.data(), str.data() + str.size(), value, base);
+  return answer.ec == std::errc() ? value : T(0);
+}
+
+constexpr double constexpr_parse_with_space(std::string_view str) {
+  double value = 0;
+  fast_float::parse_options options{fast_float::chars_format::general |
+                                    fast_float::chars_format::skip_white_space};
+  auto answer = fast_float::from_chars_advanced(
+      str.data(), str.data() + str.size(), value, options);
+  return answer.ec == std::errc() ? value : -1.0;
+}
+
+static_assert(constexpr_parse_integer<int>("12345", 10) == 12345);
+static_assert(constexpr_parse_integer<int64_t>("-ff", 16) == -255);
+static_assert(constexpr_parse_integer<uint16_t>("12", 10) == 12);
+static_assert(constexpr_parse_integer<uint64_t>("18446744073709551615", 10) ==
+              std::numeric_limits<uint64_t>::max());
+static_assert(constexpr_parse_with_space(" 1.5") == 1.5);
+static_assert(constexpr_parse_with_space("2.5") == 2.5);
+#endif
+
 #define verify32(val)                                                          \
   {                                                                            \
     INFO(#val);                                                                \
