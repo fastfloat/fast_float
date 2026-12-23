@@ -776,7 +776,7 @@ fastfloat_really_inline char const *parse_decimal_digits(char const *p,
     }
     i = i * 100000000 + parse_eight_digit_values_unrolled(values);
     p += 8;
-    if (p == pend) {
+    if (p == pend || !is_integer(*p)) {
       return p;
     }
     size_t const left = size_t(pend - p);
