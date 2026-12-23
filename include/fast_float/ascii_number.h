@@ -776,6 +776,9 @@ fastfloat_really_inline char const *parse_decimal_digits(char const *p,
     }
     i = i * 100000000 + parse_eight_digit_values_unrolled(values);
     p += 8;
+    if (p == pend) {
+      return p;
+    }
     size_t const left = size_t(pend - p);
     chunk = left >= 8 ? read8_to_u64(p)
                       : (read8_to_u64(pend - 8) >> (56 - 8 * left)) >> 8;
@@ -964,17 +967,20 @@ parse_int_string(UC const *p, UC const *pend, T &value,
           return answer;
         }
       }
-      p = start_num;
     }
   }
 
-  UC const *start_digits = start_num;
+  UC const *start_digits = p;
   uint64_t i = 0;
 
   if (sizeof(UC) == 1 && base == 10 && !cpp20_and_in_constexpr()) {
     char const *const start = reinterpret_cast<char const *>(p);
     p += parse_decimal_digits(start, start + (pend - p), i) - start;
   } else {
+    while (p != pend && *p == UC('0')) {
+      ++p;
+    }
+    start_digits = p;
     if (base == 10) {
       loop_parse_if_eight_digits(p, pend, i); // use SIMD if possible
     }
@@ -988,9 +994,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   }
 
-  size_t digit_count = size_t(p - start_digits);
-
-  if (digit_count == 0) {
+  if (p == start_num) {
     answer.ec = std::errc::invalid_argument;
     answer.ptr = first;
     return answer;
@@ -999,6 +1003,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   answer.ptr = p;
 
   // check u64 overflow
+  size_t digit_count = size_t(p - start_digits);
   size_t const max_digits = max_digits_u64(base);
   uint64_t const ms = min_safe_u64(base);
   if (digit_count + 1 >= max_digits &&
