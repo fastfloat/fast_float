@@ -1043,9 +1043,7 @@ fastfloat_inline char const *parse_decimal_digits(char const *p,
     if (non_digits != 0) {
       auto const n = countr_zero(non_digits) >> 3;
       i = i * int_luts<>::small_power_of_ten[n] +
-          parse_8_digit_values(
-              (values << (64 - sizeof(uint64_t) - sizeof(uint64_t) * n))
-              << sizeof(uint64_t));
+          parse_8_digit_values((values << (64 - 8 - 8 * n)) << 8);
       return p + n;
     }
     i = i * 100000000 + parse_8_digit_values(values);
@@ -1054,11 +1052,10 @@ fastfloat_inline char const *parse_decimal_digits(char const *p,
       return p;
     }
     auto const left = am_digits(pend - p);
-    chunk = left >= sizeof(uint64_t)
-                ? read_to_uint<uint64_t>(p)
-                : (read_to_uint<uint64_t>(pend - 8) >>
-                   (64 - sizeof(uint64_t) - sizeof(uint64_t) * left)) >>
-                      sizeof(uint64_t);
+    chunk =
+        left >= 8
+            ? read_to_uint<uint64_t>(p)
+            : (read_to_uint<uint64_t>(pend - 8) >> (64 - 8 - 8 * left)) >> 8;
   }
 }
 
