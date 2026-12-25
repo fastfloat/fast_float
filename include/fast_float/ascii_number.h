@@ -655,28 +655,29 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   if (!std::is_same<UC, char>::value) {
     return false;
   }
-  uint64_t const ones = 0x0101010101010101;
-  uint64_t const high = 0x8080808080808080;
-  auto const n = am_digits(pend - p); // in [1, 8]
-  uint64_t const w = read_up_to_8(p, n);
+  auto const ones = 0x0101010101010101;
+  auto const high = 0x8080808080808080;
+  FASTFLOAT_ASSUME(pend - p >= 1 && pend - p <= 8);
+  auto const n = uint8_t(pend - p); // in [1, 8]
+  auto const w = read_up_to_8(reinterpret_cast<char const *>(p), n);
   // Per byte, the high bit tells us whether it is one of our n characters.
-  uint64_t const in_range = (~uint64_t(0) >> (64 - 8 * n)) & high;
+  auto const in_range = (~uint64_t(0) >> (64 - 8 * n)) & high;
   // Setting the high bit of each byte prevents borrows between bytes.
   // Bytes that already have it set, such as 0xB0..0xB9, are not digits.
-  uint64_t const ascii = high & ~w;
-  uint64_t const x = w | high;
-  uint64_t const digits =
+  auto const ascii = high & ~w;
+  auto const x = w | high;
+  auto const digits =
       ((x - 0x30 * ones) & ~(x - 0x3a * ones) & ascii) & in_range;
-  uint64_t const z = w ^ (uint64_t(uint8_t(decimal_point)) * ones);
-  uint64_t const dot = ~(((z & ~high) + ~high) | z) & high & in_range;
-  uint8_t const first = uint8_t(w);
+  auto const z = w ^ (uint64_t(uint8_t(decimal_point)) * ones);
+  auto const dot = ~(((z & ~high) + ~high) | z) & high & in_range;
+  auto const first = uint8_t(w);
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-  bool const has_sign =
-      (first == uint8_t('-')) || (allow_plus && first == uint8_t('+'));
+  auto const has_sign =
+      (first == uint8_t('-')) | (allow_plus & (first == uint8_t('+')));
 #endif
   // the high bit of the last decimal point (or 0 if there is none)
-  limb_t const lz = leading_zeroes(dot | 1);
-  limb_t const last_dot_bit = 63 - lz;
+  auto const lz = leading_zeroes(dot | 1);
+  auto const last_dot_bit = 63 - lz;
   // We need at least one digit, at most one decimal point (once the last one is
   // shifted to the top bit, no other remains), and nothing else.
   if (((digits | dot
@@ -692,16 +693,16 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   negative = (first == uint8_t('-'));
 #endif
   // We remove the decimal point: the bytes after it move down by one.
-  uint64_t const before_dot = (dot >> 7) - 1; // all ones if there is no dot
-  uint64_t c = (w & before_dot) | ((w >> 8) & ~before_dot);
+  auto const before_dot = (dot >> 7) - 1; // all ones if there is no dot
+  auto c = (w & before_dot) | ((w >> 8) & ~before_dot);
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   // The sign becomes a leading zero.
   c ^= uint64_t(has_sign) * (first ^ uint8_t('0'));
 #endif
-  am_digits const length = n - am_digits(dot != 0); // in [1, 8]
+  auto const length = n - uint8_t(dot != 0); // in [1, 8]
   // The digit values, right-aligned so that the missing leading digits are
   // zeros: the bytes after the last digit are shifted out.
-  uint64_t d = (c ^ 0x3030303030303030) << (8 * (8 - length));
+  auto d = (c ^ 0x3030303030303030) << (8 * (8 - length));
   // as in parse_eight_digits_unrolled, after the subtraction of '0'
   d = (d * 10) + (d >> 8);
   mantissa = (((d & 0x000000FF000000FF) * (100 + (1000000ULL << 32))) +
