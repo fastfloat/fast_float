@@ -371,6 +371,17 @@ clinger_fast_path_impl(am_mant_t const mantissa, am_pow_t const exponent,
 }
 
 namespace detail {
+// Same as is_integer(c) || c == UC('+') || c == UC('-') || is_space(c), as a
+// single bit test: these characters are all less than 64. A negative code unit
+// becomes a large unsigned value.
+template <typename UC>
+fastfloat_inline constexpr bool is_digit_sign_or_space(UC c) noexcept {
+  // bits 9 to 13 (\t, \n, \v, \f, \r), 32 (space), 43 (+), 45 (-) and
+  // 48 to 57 (0 to 9)
+  return uint64_t(c) < 64 &&
+         ((UINT64_C(0x03ff280100003e00) >> (uint64_t(c) & 63)) & 1) != 0;
+}
+
 // performance_hints::short_numbers. Returns false if the input does not fit.
 template <typename T, typename UC, performance_hints Hints>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
@@ -384,14 +395,16 @@ from_chars_short(UC const *first, UC const *last, T &value,
   // JSON and JavaScript have stricter rules (e.g., no "01" or "5."), and
   // hexadecimal numbers have their own parser. The short parser cannot tell a
   // decimal point that is a digit (e.g., V8 passes '0' so that parseInt stops
-  // after the integer part) from the digit itself.
+  // after the integer part) from the digit itself. Nor does it know that the
+  // usual parser skips leading white space and reads a leading sign before it
+  // looks for the decimal point: with '-' as decimal point, "-5" is -5.
   if (!chars_format_t(fmt & chars_format::fixed) ||
       chars_format_t(fmt & (
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                                detail::json_fmt | detail::javascript_fmt |
 #endif
                                chars_format::hex)) ||
-      is_integer(decimal_point)
+      is_digit_sign_or_space(decimal_point)
 #ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
       || first == last
 #endif

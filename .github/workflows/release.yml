@@ -22,6 +22,7 @@ name: Release
 
 permissions:
   contents: write
+  actions: write # to start pages.yml
 
 concurrency:
   group: release
@@ -30,10 +31,25 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Holds RELEASE_DEPLOY_KEY and accepts only the default branch. The key is what
+    # lets this workflow push to the protected branch and create the tag.
+    environment: release
     steps:
+      - name: Only admins may release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)
+          if [ "$role" != "admin" ]; then
+            echo "::error::Only repository admins may release ($ACTOR has '$role' access)."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           ref: main
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
           fetch-depth: 0
 
       - name: Compute new version
@@ -102,3 +118,10 @@ jobs:
             --generate-notes \
             --notes-start-tag "v${{ steps.version.outputs.current }}" \
             fast_float.h
+
+      # The push above already started pages.yml, but before the release existed,
+      # so the site would show the previous version. Run it again.
+      - name: Update the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

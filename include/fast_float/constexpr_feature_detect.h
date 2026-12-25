@@ -104,28 +104,4 @@
 #define FASTFLOAT_HAS_IS_CONSTANT_EVALUATED 0
 #endif
 
-// C++20 std::byteswap
-#if defined(__cpp_lib_byteswap) && __cpp_lib_byteswap >= 202110L
-#define FASTFLOAT_HAS_BYTESWAP 1
-#else
-#define FASTFLOAT_HAS_BYTESWAP 0
-#endif
-
-// C++23 attribute assume()
-#if FASTFLOAT_HAS_CPP_ATTRIBUTE(assume)
-#define FASTFLOAT_ASSUME(expr) FASTFLOAT_ASSERT(expr) [[assume(expr)]]
-#else
-#define FASTFLOAT_ASSUME(expr) FASTFLOAT_ASSERT(expr)
-#endif
-
-// C++ 20 attribute no_unique_address
-#if FASTFLOAT_HAS_CPP_ATTRIBUTE(no_unique_address)
-#define FASTFLOAT_NO_UNIQUE_ADDRESS [[no_unique_address]]
-// VS2019 v16.10 and later except clang-cl (https://reviews.llvm.org/D110485).
-#elif defined(_MSC_VER) && _MSC_VER >= 1929 && !defined(__clang__)
-#define FASTFLOAT_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
-#else
-#define FASTFLOAT_NO_UNIQUE_ADDRESS
-#endif
-
 #endif // FASTFLOAT_CONSTEXPR_FEATURE_DETECT_H

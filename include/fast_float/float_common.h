@@ -9,12 +9,12 @@
 #include <limits>
 #include <type_traits>
 #include <system_error>
+#include "constexpr_feature_detect.h"
 #ifdef __has_include
-#if __has_include(<stdfloat>) && (__cplusplus > 202002L || (defined(_MSVC_LANG) && (_MSVC_LANG > 202002L)))
+#if FASTFLOAT_HAS_INCLUDE(<stdfloat>) && FASTFLOAT_CPLUSPLUS > 202002L
 #include <stdfloat>
 #endif
 #endif
-#include "constexpr_feature_detect.h"
 
 #define FASTFLOAT_VERSION_MAJOR 8
 #define FASTFLOAT_VERSION_MINOR 6
@@ -31,147 +31,6 @@
 #define FASTFLOAT_VERSION                                                      \
   (FASTFLOAT_VERSION_MAJOR * 10000 + FASTFLOAT_VERSION_MINOR * 100 +           \
    FASTFLOAT_VERSION_PATCH)
-
-namespace fast_float {
-
-// 64 bit integer is used because mantissa can be up to 53 bits for double.
-// An unsigned int avoids signed overflows (which are bad)
-typedef uint_fast64_t am_mant_t;
-
-// The number of digits in the mantissa.
-typedef uint_fast16_t am_digits;
-
-// The number of bits in the limb.
-typedef uint_fast8_t limb_t;
-
-// Size of bits in the mantissa and path and rounding shifts.
-typedef int_fast8_t am_bits_t;
-
-// 16 bit signed integer is used for power to cover all possible exponents
-// up to 128 bit IEEE float and only 256 bit format requires 19 bits.
-typedef int_fast16_t am_pow_t;
-
-// Power bias is signed for handling a denormal float or an invalid mantissa.
-// Bias so we can get the real exponent with an invalid adjusted_mantissa.
-constexpr static am_pow_t invalid_am_bias =
-    std::numeric_limits<int16_t>::min() + 1;
-constexpr static am_pow_t am_bias_limit =
-    (std::numeric_limits<int16_t>::max() / 16) - 1;
-
-// Type for enum chars_format.
-#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-typedef uint_fast8_t chars_format_t;
-#else
-typedef uint_fast16_t chars_format_t;
-#endif
-
-// Type for base, only allowed from 2 to 36.
-typedef uint_fast8_t base_t;
-
-enum class chars_format : chars_format_t;
-
-#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-namespace detail {
-constexpr chars_format json_fmt = chars_format(1 << 6);
-constexpr chars_format fortran_fmt = chars_format(1 << 7);
-constexpr chars_format javascript_fmt = chars_format(1 << 8);
-constexpr chars_format javascript_sloppy_fmt = chars_format(1 << 9);
-} // namespace detail
-#endif
-
-enum class chars_format : chars_format_t {
-  scientific = 1 << 0,
-  fixed = 1 << 1,
-  general = fixed | scientific,
-  hex = 1 << 2,
-#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-  no_infnan = 1 << 3,
-  allow_leading_plus = 1 << 4,
-  skip_white_space = 1 << 5,
-  // RFC 8259: https://datatracker.ietf.org/doc/html/rfc8259#section-6
-  json = chars_format_t(detail::json_fmt) | general | no_infnan,
-  // Extension of RFC 8259 where, e.g., "inf" and "nan" are allowed.
-  json_or_infnan = chars_format_t(detail::json_fmt) | general,
-  fortran = chars_format_t(detail::fortran_fmt) | general,
-  // ECMAScript DecimalLiteral (strict mode):
-  // https://tc39.es/ecma262/#prod-DecimalLiteral
-  // Like JSON, the integer part must not have leading zeros ("01" is
-  // rejected), but unlike JSON the integer part may be empty (".5") and the
-  // fractional part may be empty ("5.", "5.e3"). A leading minus sign is
-  // accepted, and a leading plus sign with allow_leading_plus.
-  javascript = chars_format_t(detail::javascript_fmt) | general | no_infnan,
-  // ECMAScript DecimalLiteral in sloppy mode, which adds Annex B's
-  // NonOctalDecimalIntegerLiteral: a leading zero is accepted when one of
-  // the digits is 8 or 9 ("08.5" is 8.5). A leading zero followed only by
-  // octal digits is a LegacyOctalIntegerLiteral ("0775"): it is not a
-  // decimal number, so it is rejected with legacy_octal_integer_part and the
-  // caller may parse it in base 8.
-  // https://tc39.es/ecma262/#sec-additional-syntax-numeric-literals
-  javascript_sloppy = chars_format_t(detail::javascript_fmt) |
-                      chars_format_t(detail::javascript_sloppy_fmt) | general |
-                      no_infnan,
-#endif
-};
-
-// Performance hints, passed as a template argument, e.g.,
-//   fast_float::from_chars<fast_float::performance_hints::short_numbers>(
-//       first, last, value);
-// They tell the parser what to expect from the input, or from the program, so
-// that it can parse faster. Combine them with |.
-enum class performance_hints : uint8_t {
-  none = 0,
-  // The sign is hard to predict (e.g., gains and losses), so it is handled
-  // without a branch. The results do not change. Without the hint,
-  // predictable signs (e.g., all positive) are parsed faster. The JSON and
-  // JavaScript formats ignore it.
-  unpredictable_sign = 1 << 0,
-  // The floating-point rounding mode is always the default (round to
-  // nearest), so it is not checked. The results are wrong if the program
-  // parses while another rounding mode is set (see fesetround).
-  assume_round_to_nearest = 1 << 1,
-  // The numbers are short, at most 8 characters (sign and decimal point
-  // included), such as 12.5 or -3.75, and their shapes vary unpredictably
-  // (length, position of the decimal point). Each number must be given alone:
-  // the range [first, last) holds just the number. Such numbers are then
-  // parsed with a few bitwise operations, without branches that depend on
-  // their shape. Do not use it when the numbers have predictable shapes (e.g.,
-  // mostly 0, 1.0 and 0.75 in a regular pattern): the usual parser is then
-  // faster. Inputs that cannot start a number (e.g., "auto") are rejected at
-  // once; other inputs are parsed as usual, only a bit more slowly. The
-  // results do not change. Only for char inputs and the float and double
-  // types; the JSON and JavaScript formats ignore it.
-  short_numbers = 1 << 2,
-};
-
-template <typename UC> struct from_chars_result_t {
-  FASTFLOAT_NO_UNIQUE_ADDRESS UC const *ptr;
-  FASTFLOAT_NO_UNIQUE_ADDRESS std::errc ec;
-
-  // https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2497r0.html
-  constexpr explicit operator bool() const noexcept {
-    return ec == std::errc();
-  }
-};
-
-using from_chars_result = from_chars_result_t<char>;
-
-template <typename UC> struct parse_options_t {
-  constexpr explicit parse_options_t(
-      chars_format const fmt = chars_format::general, UC const dot = UC('.'),
-      base_t const b = 10) noexcept
-      : format(fmt), base(b), decimal_point(dot) {}
-
-  /** Which number formats are accepted */
-  FASTFLOAT_NO_UNIQUE_ADDRESS chars_format format;
-  /** The base used for integers */
-  FASTFLOAT_NO_UNIQUE_ADDRESS base_t base;
-  /** The character used as decimal point for floats */
-  FASTFLOAT_NO_UNIQUE_ADDRESS UC decimal_point;
-};
-
-using parse_options = parse_options_t<char>;
-
-} // namespace fast_float
 
 #if (defined(__x86_64) || defined(__x86_64__) || defined(_M_X64) ||            \
      defined(__amd64) || defined(__aarch64__) || defined(_M_ARM64) ||          \
@@ -316,15 +175,12 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 // C++26 (P2795R5) and -ftrivial-auto-var-init zero-fill local variables that
 // have no initializer. FASTFLOAT_INDETERMINATE opts a local out of that. Use
 // it only on buffers that the code writes before it reads them.
-#if defined(__has_cpp_attribute)
-#if __has_cpp_attribute(indeterminate)
+#if FASTFLOAT_HAS_CPP_ATTRIBUTE(indeterminate)
 #define FASTFLOAT_INDETERMINATE [[indeterminate]]
 #endif
-#endif
-#if !defined(FASTFLOAT_INDETERMINATE) && defined(__has_attribute)
-#if __has_attribute(uninitialized)
+#if !defined(FASTFLOAT_INDETERMINATE) &&                                       \
+    FASTFLOAT_HAS_CPP_ATTRIBUTE(uninitialized)
 #define FASTFLOAT_INDETERMINATE __attribute__((uninitialized))
-#endif
 #endif
 #ifndef FASTFLOAT_INDETERMINATE
 #define FASTFLOAT_INDETERMINATE
@@ -338,13 +194,11 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 // (the macro supplies the parentheses). It expands to the standard [[unlikely]]
 // attribute when supported, otherwise to __builtin_expect on GCC/Clang, or
 // to a no-op elsewhere (e.g. pre-C++20 MSVC, which has no equivalent hint).
-#ifdef __has_cpp_attribute
-#if __has_cpp_attribute(unlikely) >= 201803L
+#if FASTFLOAT_HAS_CPP_ATTRIBUTE(unlikely) >= 201803L
 // g++-9 hits hits this branch, but then fails to compile
 // [[unlikely]]. This happens only with g++-9.
 #if !defined(__GNUC__) || (__GNUC__ != 9)
 #define FASTFLOAT_USE_UNLIKELY_ATTR
-#endif
 #endif
 #endif
 
@@ -366,6 +220,30 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 #endif
 // clang-format on
 
+// C++20 std::byteswap
+#if defined(__cpp_lib_byteswap) && __cpp_lib_byteswap >= 202110L
+#define FASTFLOAT_HAS_BYTESWAP 1
+#else
+#define FASTFLOAT_HAS_BYTESWAP 0
+#endif
+
+// C++23 attribute assume()
+#if FASTFLOAT_HAS_CPP_ATTRIBUTE(assume)
+#define FASTFLOAT_ASSUME(expr) FASTFLOAT_ASSERT(expr) [[assume(expr)]]
+#else
+#define FASTFLOAT_ASSUME(expr) FASTFLOAT_ASSERT(expr)
+#endif
+
+// C++ 20 attribute no_unique_address
+#if FASTFLOAT_HAS_CPP_ATTRIBUTE(no_unique_address)
+#define FASTFLOAT_NO_UNIQUE_ADDRESS [[no_unique_address]]
+// VS2019 v16.10 and later except clang-cl (https://reviews.llvm.org/D110485).
+#elif defined(_MSC_VER) && _MSC_VER >= 1929 && !defined(__clang__)
+#define FASTFLOAT_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#else
+#define FASTFLOAT_NO_UNIQUE_ADDRESS
+#endif
+
 // rust style `try!()` macro, or `?` operator
 #define FASTFLOAT_TRY(x)                                                       \
   {                                                                            \
@@ -381,6 +259,143 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 #endif
 
 namespace fast_float {
+
+// 64 bit integer is used because mantissa can be up to 53 bits for double.
+// An unsigned int avoids signed overflows (which are bad)
+typedef uint_fast64_t am_mant_t;
+
+// The number of digits in the mantissa.
+typedef uint_fast16_t am_digits;
+
+// The number of bits in the limb.
+typedef uint_fast8_t limb_t;
+
+// Size of bits in the mantissa and path and rounding shifts.
+typedef int_fast8_t am_bits_t;
+
+// 16 bit signed integer is used for power to cover all possible exponents
+// up to 128 bit IEEE float and only 256 bit format requires 19 bits.
+typedef int_fast16_t am_pow_t;
+
+// Power bias is signed for handling a denormal float or an invalid mantissa.
+// Bias so we can get the real exponent with an invalid adjusted_mantissa.
+constexpr static am_pow_t invalid_am_bias =
+    std::numeric_limits<int16_t>::min() + 1;
+constexpr static am_pow_t am_bias_limit =
+    (std::numeric_limits<int16_t>::max() / 16) - 1;
+
+// Type for enum chars_format.
+#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+typedef uint_fast8_t chars_format_t;
+#else
+typedef uint_fast16_t chars_format_t;
+#endif
+
+// Type for base, only allowed from 2 to 36.
+typedef uint_fast8_t base_t;
+
+enum class chars_format : chars_format_t;
+
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+namespace detail {
+constexpr chars_format json_fmt = chars_format(1 << 6);
+constexpr chars_format fortran_fmt = chars_format(1 << 7);
+constexpr chars_format javascript_fmt = chars_format(1 << 8);
+constexpr chars_format javascript_sloppy_fmt = chars_format(1 << 9);
+} // namespace detail
+#endif
+
+enum class chars_format : chars_format_t {
+  scientific = 1 << 0,
+  fixed = 1 << 1,
+  general = fixed | scientific,
+  hex = 1 << 2,
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+  no_infnan = 1 << 3,
+  allow_leading_plus = 1 << 4,
+  skip_white_space = 1 << 5,
+  // RFC 8259: https://datatracker.ietf.org/doc/html/rfc8259#section-6
+  json = chars_format_t(detail::json_fmt) | general | no_infnan,
+  // Extension of RFC 8259 where, e.g., "inf" and "nan" are allowed.
+  json_or_infnan = chars_format_t(detail::json_fmt) | general,
+  fortran = chars_format_t(detail::fortran_fmt) | general,
+  // ECMAScript DecimalLiteral (strict mode):
+  // https://tc39.es/ecma262/#prod-DecimalLiteral
+  // Like JSON, the integer part must not have leading zeros ("01" is
+  // rejected), but unlike JSON the integer part may be empty (".5") and the
+  // fractional part may be empty ("5.", "5.e3"). A leading minus sign is
+  // accepted, and a leading plus sign with allow_leading_plus.
+  javascript = chars_format_t(detail::javascript_fmt) | general | no_infnan,
+  // ECMAScript DecimalLiteral in sloppy mode, which adds Annex B's
+  // NonOctalDecimalIntegerLiteral: a leading zero is accepted when one of
+  // the digits is 8 or 9 ("08.5" is 8.5). A leading zero followed only by
+  // octal digits is a LegacyOctalIntegerLiteral ("0775"): it is not a
+  // decimal number, so it is rejected with legacy_octal_integer_part and the
+  // caller may parse it in base 8.
+  // https://tc39.es/ecma262/#sec-additional-syntax-numeric-literals
+  javascript_sloppy = chars_format_t(detail::javascript_fmt) |
+                      chars_format_t(detail::javascript_sloppy_fmt) | general |
+                      no_infnan,
+#endif
+};
+
+// Performance hints, passed as a template argument, e.g.,
+//   fast_float::from_chars<fast_float::performance_hints::short_numbers>(
+//       first, last, value);
+// They tell the parser what to expect from the input, or from the program, so
+// that it can parse faster. Combine them with |.
+enum class performance_hints : uint8_t {
+  none = 0,
+  // The sign is hard to predict (e.g., gains and losses), so it is handled
+  // without a branch. The results do not change. Without the hint,
+  // predictable signs (e.g., all positive) are parsed faster. The JSON and
+  // JavaScript formats ignore it.
+  unpredictable_sign = 1 << 0,
+  // The floating-point rounding mode is always the default (round to
+  // nearest), so it is not checked. The results are wrong if the program
+  // parses while another rounding mode is set (see fesetround).
+  assume_round_to_nearest = 1 << 1,
+  // The numbers are short, at most 8 characters (sign and decimal point
+  // included), such as 12.5 or -3.75, and their shapes vary unpredictably
+  // (length, position of the decimal point). Each number must be given alone:
+  // the range [first, last) holds just the number. Such numbers are then
+  // parsed with a few bitwise operations, without branches that depend on
+  // their shape. Do not use it when the numbers have predictable shapes (e.g.,
+  // mostly 0, 1.0 and 0.75 in a regular pattern): the usual parser is then
+  // faster. Inputs that cannot start a number (e.g., "auto") are rejected at
+  // once; other inputs are parsed as usual, only a bit more slowly. The
+  // results do not change. Only for char inputs and the float and double
+  // types; the JSON and JavaScript formats ignore it.
+  short_numbers = 1 << 2,
+};
+
+template <typename UC> struct from_chars_result_t {
+  FASTFLOAT_NO_UNIQUE_ADDRESS UC const *ptr;
+  FASTFLOAT_NO_UNIQUE_ADDRESS std::errc ec;
+
+  // https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2497r0.html
+  constexpr explicit operator bool() const noexcept {
+    return ec == std::errc();
+  }
+};
+
+using from_chars_result = from_chars_result_t<char>;
+
+template <typename UC> struct parse_options_t {
+  constexpr explicit parse_options_t(
+      chars_format const fmt = chars_format::general, UC const dot = UC('.'),
+      base_t const b = 10) noexcept
+      : format(fmt), base(b), decimal_point(dot) {}
+
+  /** Which number formats are accepted */
+  FASTFLOAT_NO_UNIQUE_ADDRESS chars_format format;
+  /** The base used for integers */
+  FASTFLOAT_NO_UNIQUE_ADDRESS base_t base;
+  /** The character used as decimal point for floats */
+  FASTFLOAT_NO_UNIQUE_ADDRESS UC decimal_point;
+};
+
+using parse_options = parse_options_t<char>;
 
 #if FASTFLOAT_HAS_BIT_CAST
 using std::bit_cast;
@@ -1568,7 +1583,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20 void to_float(
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
 
 template <typename = void> struct space_lut {
-  static constexpr uint8_t value[] = {
+  static constexpr bool value[256] = {
       0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1584,7 +1599,7 @@ template <typename = void> struct space_lut {
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
 
-template <typename T> constexpr uint8_t space_lut<T>::value[];
+template <typename T> constexpr bool space_lut<T>::value[];
 
 #endif
 
@@ -1659,7 +1674,7 @@ template <> constexpr char8_t const *str_const_inf<char8_t>() {
 #endif
 
 template <typename = void> struct int_luts {
-  static constexpr uint8_t chdigit[] = {
+  static constexpr uint8_t chdigit[256] = {
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
@@ -1679,11 +1694,11 @@ template <typename = void> struct int_luts {
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
       255};
 
-  static constexpr limb_t maxdigits_u64[] = {
+  static constexpr limb_t maxdigits_u64[35] = {
       64, 41, 32, 28, 25, 23, 22, 21, 20, 19, 18, 18, 17, 17, 16, 16, 16, 16,
       15, 15, 15, 15, 14, 14, 14, 14, 14, 14, 14, 13, 13, 13, 13, 13, 13};
 
-  static constexpr uint64_t min_safe_u64[] = {
+  static constexpr uint64_t min_safe_u64[35] = {
       9223372036854775808ull,  12157665459056928801ull, 4611686018427387904,
       7450580596923828125,     4738381338321616896,     3909821048582988049,
       9223372036854775808ull,  12157665459056928801ull, 10000000000000000000ull,
@@ -1696,6 +1711,9 @@ template <typename = void> struct int_luts {
       10260628712958602189ull, 15943230000000000000ull, 787662783788549761,
       1152921504606846976,     1667889514952984961,     2386420683693101056,
       3379220508056640625,     4738381338321616896};
+
+  static constexpr uint32_t small_power_of_ten[] = {
+      1, 10, 100, 1000, 10000, 100000, 1000000, 10000000};
 };
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
@@ -1705,6 +1723,8 @@ template <typename T> constexpr uint8_t int_luts<T>::chdigit[];
 template <typename T> constexpr limb_t int_luts<T>::maxdigits_u64[];
 
 template <typename T> constexpr uint64_t int_luts<T>::min_safe_u64[];
+
+template <typename T> constexpr uint32_t int_luts<T>::small_power_of_ten[];
 
 #endif
 
