@@ -642,7 +642,7 @@ int main() {
 
   for (std::size_t i = 0; i < base_hex_test.size(); ++i) {
     auto const &f = base_hex_test[i];
-    int result;
+    int result FASTFLOAT_INDETERMINATE;
     auto answer =
         fast_float::from_chars(f.data(), f.data() + f.size(), result, 16);
     if (answer.ec != std::errc()) {

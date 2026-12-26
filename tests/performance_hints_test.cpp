@@ -156,7 +156,7 @@ bool check_all(std::string const &s) {
 // the default rounding mode.
 bool check_nearest_double(char const *s) {
   double const expected = std::strtod(s, nullptr);
-  double result = 0;
+  double result FASTFLOAT_INDETERMINATE;
   auto const answer =
       fast_float::from_chars<nearest>(s, s + std::strlen(s), result);
   if (answer.ec != std::errc() ||
@@ -169,7 +169,7 @@ bool check_nearest_double(char const *s) {
 
 bool check_nearest_float(char const *s) {
   float const expected = std::strtof(s, nullptr);
-  float result = 0;
+  float result FASTFLOAT_INDETERMINATE;
   auto const answer =
       fast_float::from_chars<nearest>(s, s + std::strlen(s), result);
   if (answer.ec != std::errc() ||
@@ -220,7 +220,7 @@ bool check_nearest() {
     }
     // arbitrary doubles: most take the other paths
     uint64_t const word = bits(gen);
-    double d;
+    double d FASTFLOAT_INDETERMINATE;
     std::memcpy(&d, &word, sizeof(d));
     if (d != d || d - d != 0) { // NaN or infinity
       continue;
