@@ -520,9 +520,9 @@ read_up_to_8(char const *p, am_digits const n) noexcept {
 // HedgehogInTheCPP: before SSE4.2 algorithm is fully ready to do exactly the
 // same as this one, we can use this algorithm for char. It is faster than the
 // previous one.
-fastfloat_inline char const *parse_decimal_digits(char const *p,
-                                                  char const *const pend,
-                                                  am_mant_t &i) noexcept {
+FASTFLOAT_CONSTEXPR20 fastfloat_inline char const *
+parse_decimal_digits(char const *p, char const *const pend,
+                     am_mant_t &i) noexcept {
   if (p == pend) {
     return p;
   }
