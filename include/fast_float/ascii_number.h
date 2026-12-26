@@ -30,14 +30,14 @@ fastfloat_inline FASTFLOAT_CONSTEVAL bool has_simd_opt() noexcept {
 // Next function can be micro-optimized, but compilers are entirely
 // able to optimize it well.
 template <typename UC>
-fastfloat_inline constexpr bool is_integer(UC c, base_t base = 10) noexcept {
+fastfloat_inline constexpr bool is_integer(UC c) noexcept {
   // UC can be signed (wchar_t is a signed int on Linux and macOS), and the
   // subtraction is then promoted to int and overflows for code units near the
   // bottom of the range. Subtracting in the unsigned type wraps instead, which
   // selects the same code units, as ch_to_digit already does.
   using UnsignedUC = typename std::make_unsigned<UC>::type;
   return static_cast<UnsignedUC>(static_cast<UnsignedUC>(c) -
-                                 static_cast<UnsignedUC>(UC('0'))) < base;
+                                 static_cast<UnsignedUC>(UC('0'))) <= 9u;
 }
 
 #if FASTFLOAT_HAS_BYTESWAP
@@ -694,20 +694,20 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   if FASTFLOAT_CONSTEXPR17 (!std::is_same<UC, char>::value) {
     return false;
   }
-  auto const ones = 0x0101010101010101;
-  auto const high = 0x8080808080808080;
+  am_mant_t const ones = 0x0101010101010101;
+  am_mant_t const high = 0x8080808080808080;
   FASTFLOAT_ASSUME(pend - p >= 1 && pend - p <= 8);
-  auto const n = uint8_t(pend - p); // in [1, 8]
+  auto const n = limb_t(pend - p); // in [1, 8]
   auto const w = read_up_to_8(reinterpret_cast<char const *>(p), n);
   // Per byte, the high bit tells us whether it is one of our n characters.
-  auto const in_range = (~uint64_t(0) >> (64 - 8 * n)) & high;
+  auto const in_range = (~am_mant_t(0) >> (64 - 8 * n)) & high;
   // Setting the high bit of each byte prevents borrows between bytes.
   // Bytes that already have it set, such as 0xB0..0xB9, are not digits.
   auto const ascii = high & ~w;
   auto const x = w | high;
   auto const digits =
       ((x - 0x30 * ones) & ~(x - 0x3a * ones) & ascii) & in_range;
-  auto const z = w ^ (uint64_t(uint8_t(decimal_point)) * ones);
+  auto const z = w ^ (am_mant_t(uint8_t(decimal_point)) * ones);
   auto const dot = ~(((z & ~high) + ~high) | z) & high & in_range;
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   auto const first = uint8_t(w);
@@ -715,17 +715,17 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
       (first == uint8_t('-')) | (allow_plus & (first == uint8_t('+')));
 #endif
   // the high bit of the last decimal point (or 0 if there is none)
-  auto const lz = leading_zeroes(dot | 1);
-  auto const last_dot_bit = 63 - lz;
+  limb_t const lz = leading_zeroes(dot | 1);
+  limb_t const last_dot_bit = 63 - lz;
   // We need at least one digit, at most one decimal point (once the last one is
   // shifted to the top bit, no other remains), and nothing else.
   if (((digits | dot
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-        | (uint64_t(has_sign) << 7)
+        | (am_mant_t(has_sign) << 7)
 #endif
             ) ^
        in_range) |
-      ((dot << lz) & 0x7fffffffffffffff) | uint64_t(digits == 0)) {
+      ((dot << lz) & 0x7fffffffffffffff) | am_mant_t(digits == 0)) {
     return false;
   }
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
@@ -738,11 +738,11 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   // The sign becomes a leading zero.
   c ^= uint64_t(has_sign) * (first ^ uint8_t('0'));
 #endif
-  auto const length = n - uint8_t(dot != 0); // in [1, 8]
+  limb_t const length = n - limb_t(dot != 0); // in [1, 8]
   // The digit values, right-aligned so that the missing leading digits are
   // zeros: the bytes after the last digit are shifted out.
   auto d = (c ^ 0x3030303030303030) << (8 * (8 - length));
-  // as in parse_eight_digits_unrolled, after the subtraction of '0'
+  // as in parse_8_digits, after the subtraction of '0'
   d = (d * 10) + (d >> 8);
   mantissa = (((d & 0x000000FF000000FF) * (100 + (1000000ULL << 32))) +
               (((d >> 16) & 0x000000FF000000FF) * (1 + (10000ULL << 32)))) >>
@@ -818,14 +818,14 @@ parse_number_string_impl(UC const *p, UC const *pend,
 #if !defined(FASTFLOAT_ISNOT_CHECKED_BOUNDS) &&                                \
     !defined(FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN)
   while (p != pend && is_integer(*p)) {
-    answer.mantissa = static_cast<fast_float::am_mant_t>(
+    answer.mantissa = static_cast<am_mant_t>(
         answer.mantissa * 10 + static_cast<uint8_t>(*p - UC('0')));
     ++p;
   }
 #else
   // External parser already check that this is num and it's exist
   do {
-    answer.mantissa = static_cast<fast_float::am_mant_t>(
+    answer.mantissa = static_cast<am_mant_t>(
         answer.mantissa * 10 + static_cast<uint8_t>(*p - UC('0')));
     ++p;
   } while (p != pend && is_integer(*p));
@@ -837,10 +837,12 @@ parse_number_string_impl(UC const *p, UC const *pend,
     answer.integer = span<UC const>(start_digits, digit_count);
   }
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-  if fastfloat_unlikely (json_fmt && digit_count == 0) {
-    // At least 1 digit in integer part
-    return report_parse_error<UC>(answer, p,
-                                  parse_error::no_digits_in_integer_part);
+  if FASTFLOAT_CONSTEXPR17 (json_fmt) {
+    if fastfloat_unlikely (digit_count == 0) {
+      // At least 1 digit in integer part
+      return report_parse_error<UC>(answer, p,
+                                    parse_error::no_digits_in_integer_part);
+    }
   }
   if FASTFLOAT_CONSTEXPR17 (json_fmt || javascript_fmt) {
     // ECMAScript DecimalIntegerLiteral is "0" or a non-zero digit followed by
@@ -1116,19 +1118,15 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   } while (p != pend);
 #endif
-  if (p == pend
-#if !defined(FASTFLOAT_ISNOT_CHECKED_BOUNDS) ||                                \
-    !defined(FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN)
-      // External parser already check that this is num and it's exist
-      || !is_integer(*p, options.base)
-#endif
-  ) {
+  if (p == pend) {
     auto const has_leading_zeros = p != start_num;
-    if fastfloat_likely (has_leading_zeros) {
+    if (has_leading_zeros) {
+      // All checks passed, return the value
       value = 0;
       answer.ec = std::errc();
       answer.ptr = p;
     } else {
+      // Input ended, no digits found, return error
       answer.ec = std::errc::invalid_argument;
       answer.ptr = first;
     }
@@ -1244,55 +1242,57 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   }
 
-  // All numbers parsed, save progress
+  if fastfloat_unlikely (p == start_num) {
+    // From the start of the input no digits found, return error
+    answer.ec = std::errc::invalid_argument;
+    answer.ptr = first;
+    return answer;
+  }
+
+  // All numbers parsed succesfully, save progress
   answer.ptr = p;
 
-  // Check u64 overflow
+  // Check mantissa overflow
+  if FASTFLOAT_CONSTEXPR17 (!std::is_same<T, am_mant_t>::value) {
+    if fastfloat_unlikely (i > am_mant_t(std::numeric_limits<T>::max())
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+                                   + negative
+#endif
+    ) {
+      // It's defenetely an overflow, return error
+      answer.ec = std::errc::result_out_of_range;
+      return answer;
+    }
+  }
   auto const digit_count = am_digits(p - start_digits);
-  auto const max_digits = max_digits_u64(options.base);
-  auto const ms = min_safe_u64(options.base);
-
-  // The overflow check is a bit tricky, but it is correct.
-  // The first condition checks if we have more digits than the maximum allowed
-  // for u64. The second condition checks if we have exactly the maximum number
-  // of digits, but the first digit is not '1', which would cause an overflow.
-  // The third condition checks if we have exactly the maximum number of digits
-  // and the first digit is '1', but the rest of the digits are greater than the
-  // maximum safe value for u64.
+  auto const max_digits = max_digits_mantissa(options.base);
+  auto const min_save = min_safe_mantissa(options.base);
   if (digit_count + 1 >= max_digits &&
       (digit_count + (*start_digits != UC('1')) > max_digits ||
-       (digit_count >= max_digits) != (i >= ms))) {
+       (digit_count >= max_digits) != (i >= min_save))) {
+    // ... ?!
     if (digit_count > max_digits) {
+      // It's defenetely an overflow, return error
       answer.ec = std::errc::result_out_of_range;
       return answer;
     }
     if (digit_count == max_digits) {
-      auto const dmax = std::numeric_limits<am_mant_t>::max() / ms;
+      auto const dmax = std::numeric_limits<am_mant_t>::max() / min_save;
       auto const lead = ch_to_digit(*start_digits);
-      if (lead > dmax || (lead == dmax && i < dmax * ms)) {
+      if (lead > dmax || (lead == dmax && i < dmax * min_save)) {
+        // ... ?!
         answer.ec = std::errc::result_out_of_range;
         return answer;
       }
     }
   }
 
-  // Check other types overflow
-  if (!std::is_same<T, am_mant_t>::value) {
-    if (i > am_mant_t(std::numeric_limits<T>::max())
+  // All checks passed, return the value
+  value =
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                + negative
+      negative ? T(am_mant_t(0) - i) :
 #endif
-    ) {
-      answer.ec = std::errc::result_out_of_range;
-      return answer;
-    }
-  }
-
-#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-  value = T(i);
-#else
-  value = negative ? T(am_mant_t(0) - i) : T(i);
-#endif
+               T(i);
 
   answer.ec = std::errc();
   return answer;

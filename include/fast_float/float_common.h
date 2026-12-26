@@ -25,7 +25,7 @@
 // GCC developers: please don't make mistakes that Rust already doing for C++,
 // it's paranoid, it's not correct check, you should check all code around not
 // only memcpy if you really want to do this correctly ;)
-#define FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
+// #define FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
 
 #define FASTFLOAT_VERSION_MAJOR 8
 #define FASTFLOAT_VERSION_MINOR 6
@@ -1753,13 +1753,13 @@ fastfloat_inline constexpr uint8_t ch_to_digit(UC c) noexcept {
           -((static_cast<UnsignedUC>(c) & ~0xFFull) == 0)))];
 }
 
-fastfloat_inline constexpr limb_t max_digits_u64(base_t base) noexcept {
+fastfloat_inline constexpr limb_t max_digits_mantissa(base_t base) noexcept {
   return int_luts<>::maxdigits_u64[base - 2];
 }
 
 // If a u64 is exactly max_digits_u64() in length, this is
 // the value below which it has definitely overflowed.
-fastfloat_inline constexpr uint64_t min_safe_u64(base_t base) noexcept {
+fastfloat_inline constexpr am_mant_t min_safe_mantissa(base_t base) noexcept {
   return int_luts<>::min_safe_u64[base - 2];
 }
 
