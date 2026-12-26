@@ -361,7 +361,6 @@ fastfloat_inline void parse_16_digits_and_update(char const *p,
 #endif
 }
 
-#ifdef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
 #if FASTFLOAT_X86_SIMD >= 42
 // credit @hedgehoginthecpp
 // Call this if chars might not be 16 digits.
@@ -505,8 +504,8 @@ constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
 
-FASTFLOAT_CONSTEXPR20 fastfloat_inline uint64_t
-read_up_to_8(char const *p, am_digits const n) noexcept {
+fastfloat_inline uint64_t read_up_to_8(char const *p,
+                                       am_digits const n) noexcept {
   if (n >= 4) {
     return uint64_t(read_to_uint<uint32_t>(p)) |
            (uint64_t(read_to_uint<uint32_t>(p + n - 4)) << (8 * (n - 4)));
@@ -516,13 +515,9 @@ read_up_to_8(char const *p, am_digits const n) noexcept {
          (uint64_t(uint8_t(p[n - 1])) << (8 * (n - 1)));
 }
 
-#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
-// HedgehogInTheCPP: before SSE4.2 algorithm is fully ready to do exactly the
-// same as this one, we can use this algorithm for char. It is faster than the
-// previous one.
-FASTFLOAT_CONSTEXPR20 fastfloat_inline char const *
-parse_decimal_digits(char const *p, char const *const pend,
-                     am_mant_t &i) noexcept {
+fastfloat_inline char const *parse_decimal_digits(char const *p,
+                                                  char const *const pend,
+                                                  am_mant_t &i) noexcept {
   if (p == pend) {
     return p;
   }
@@ -570,8 +565,12 @@ loop_parse_if_digits(UC const *&p, UC const *const pend, uint64_t &i) noexcept {
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(char const *&p, char const *const pend,
                      am_mant_t &i) noexcept {
-#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
-  p += parse_decimal_digits(p, p + (pend - p), i) - p;
+#if 1 // HedgehogInTheCPP: before SSE4.2 algorithm is fully ready to do exactly
+      // the same as this one, we can use this algorithm for char. It is faster
+      // than the previous one.
+  if (!is_constant_evaluated()) {
+    p += parse_decimal_digits(p, p + (pend - p), i) - p;
+  }
 #else
   if (!is_constant_evaluated()) {
 #if FASTFLOAT_X86_SIMD >= 42
@@ -584,6 +583,7 @@ loop_parse_if_digits(char const *&p, char const *const pend,
       }
 #endif
   }
+#endif
   // Optimizes better than parse_if_eight_digits_unrolled() for char.
   while (std::distance(p, pend) >= 8 /*sizeof(uint64_t)*/) {
     auto const val = read_to_uint<uint64_t>(p);
@@ -611,7 +611,6 @@ loop_parse_if_digits(char const *&p, char const *const pend,
     i = i * 10 + static_cast<uint8_t>(*p - '0'); // may overflow, that's ok
     ++p;
   }
-#endif
 }
 
 enum class parse_error : uint8_t {

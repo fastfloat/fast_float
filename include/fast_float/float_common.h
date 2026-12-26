@@ -16,17 +16,6 @@
 #endif
 #endif
 
-// HedgehogInTheCPP: this is a temporary workaround because the Daniel Lemire
-// algorithm is not yet fully correct from the language level and read some
-// memory "outside bounds". This is the correct way to do this in the hardware
-// because readed memory doesn't actually use in the result, but I don't want to
-// fix any paranoid shit that GCC is created for that usage. And I'm not sorry.
-// Daniel wrote fast and correct code, but GCC are stupid here and it is. For
-// GCC developers: please don't make mistakes that Rust already doing for C++,
-// it's paranoid, it's not correct check, you should check all code around not
-// only memcpy if you really want to do this correctly ;)
-// #define FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
-
 #define FASTFLOAT_VERSION_MAJOR 9
 #define FASTFLOAT_VERSION_MINOR 0
 #define FASTFLOAT_VERSION_PATCH 1
@@ -1728,10 +1717,8 @@ template <typename = void> struct int_luts {
       1152921504606846976,     1667889514952984961,     2386420683693101056,
       3379220508056640625,     4738381338321616896};
 
-#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
-  static constexpr uint32_t small_power_of_ten[] = {
+  static constexpr uint32_t small_power_of_ten[8] = {
       1, 10, 100, 1000, 10000, 100000, 1000000, 10000000};
-#endif
 };
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
@@ -1742,9 +1729,7 @@ template <typename T> constexpr limb_t int_luts<T>::maxdigits_u64[];
 
 template <typename T> constexpr uint64_t int_luts<T>::min_safe_u64[];
 
-#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
 template <typename T> constexpr uint32_t int_luts<T>::small_power_of_ten[];
-#endif
 
 #endif
 
