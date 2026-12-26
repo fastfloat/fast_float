@@ -361,7 +361,8 @@ fastfloat_inline void parse_16_digits_and_update(char const *p,
 #endif
 }
 
-#if 0 // FASTFLOAT_X86_SIMD >= 42
+#ifdef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
+#if FASTFLOAT_X86_SIMD >= 42
 // credit @hedgehoginthecpp
 // Call this if chars might not be 16 digits.
 fastfloat_inline bool parse_if_16_digits(char const *chars,
@@ -385,6 +386,7 @@ fastfloat_inline bool parse_if_16_digits(char const *chars,
 
   return false;
 }
+#endif
 #endif
 
 #endif
@@ -503,6 +505,52 @@ constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
 
+fastfloat_inline uint64_t read_up_to_8(char const *p,
+                                       am_digits const n) noexcept {
+  if (n >= 4) {
+    return uint64_t(read_to_uint<uint32_t>(p)) |
+           (uint64_t(read_to_uint<uint32_t>(p + n - 4)) << (8 * (n - 4)));
+  }
+  return uint64_t(uint8_t(p[0])) |
+         (uint64_t(uint8_t(p[n / 2])) << (8 * (n / 2))) |
+         (uint64_t(uint8_t(p[n - 1])) << (8 * (n - 1)));
+}
+
+#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
+// HedgehogInTheCPP: before SSE4.2 algorithm is fully ready to do exactly the
+// same as this one, we can use this algorithm for char. It is faster than the
+// previous one.
+fastfloat_inline char const *parse_decimal_digits(char const *p,
+                                                  char const *const pend,
+                                                  am_mant_t &i) noexcept {
+  if (p == pend) {
+    return p;
+  }
+  auto const len = am_digits(pend - p);
+  auto chunk = len >= 8 ? read_to_uint<uint64_t>(p) : read_up_to_8(p, len);
+  while (true) {
+    auto const values = chunk - 0x3030303030303030;
+    auto const non_digits =
+        ((chunk + 0x4646464646464646) | values) & 0x8080808080808080;
+    if (non_digits != 0) {
+      auto const n = countr_zero(non_digits) >> 3;
+      i = i * int_luts<>::small_power_of_ten[n] +
+          parse_8_digit_values((values << (56 - 8 * n)) << 8);
+      return p + n;
+    }
+    i = i * 100000000 + parse_8_digit_values(values);
+    p += 8;
+    if (p == pend || !is_integer(*p)) {
+      return p;
+    }
+    auto const left = am_digits(pend - p);
+    chunk = left >= 8
+                ? read_to_uint<uint64_t>(p)
+                : (read_to_uint<uint64_t>(pend - 8) >> (56 - 8 * left)) >> 8;
+  }
+}
+#endif
+
 template <typename UC, FASTFLOAT_ENABLE_IF(!std::is_same<UC, char>::value) = 0>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(UC const *&p, UC const *const pend, uint64_t &i) noexcept {
@@ -524,8 +572,11 @@ loop_parse_if_digits(UC const *&p, UC const *const pend, uint64_t &i) noexcept {
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(char const *&p, char const *const pend,
                      am_mant_t &i) noexcept {
-#if 0 // FASTFLOAT_X86_SIMD >= 42
+#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
+  p += parse_decimal_digits(p, p + (pend - p), i) - p;
+#else
   if (!is_constant_evaluated()) {
+#if FASTFLOAT_X86_SIMD >= 42
     // SSE4.2 handles 16 bytes at once.
     while (std::distance(p, pend) >= 16)
       if (parse_if_16_digits(p, i)) {
@@ -533,8 +584,8 @@ loop_parse_if_digits(char const *&p, char const *const pend,
       } else {
         break;
       }
-  }
 #endif
+  }
   // Optimizes better than parse_if_eight_digits_unrolled() for char.
   while (std::distance(p, pend) >= 8 /*sizeof(uint64_t)*/) {
     auto const val = read_to_uint<uint64_t>(p);
@@ -562,6 +613,7 @@ loop_parse_if_digits(char const *&p, char const *const pend,
     i = i * 10 + static_cast<uint8_t>(*p - '0'); // may overflow, that's ok
     ++p;
   }
+#endif
 }
 
 enum class parse_error : uint8_t {
@@ -621,17 +673,6 @@ report_parse_error(parsed_number_string_t<UC> &answer, UC const *p,
   return answer;
 }
 
-fastfloat_inline uint64_t read_up_to_8(char const *p,
-                                       am_digits const n) noexcept {
-  if (n >= 4) {
-    return uint64_t(read_to_uint<uint32_t>(p)) |
-           (uint64_t(read_to_uint<uint32_t>(p + n - 4)) << (8 * (n - 4)));
-  }
-  return uint64_t(uint8_t(p[0])) |
-         (uint64_t(uint8_t(p[n / 2])) << (8 * (n / 2))) |
-         (uint64_t(uint8_t(p[n - 1])) << (8 * (n - 1)));
-}
-
 // Parses short inputs such as "-12.5" or "731" in a few bitwise operations,
 // without any branch that depends on the content: the sign, the position of the
 // decimal point and the number of digits are often unpredictable. The input [p,
@@ -652,7 +693,7 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
                                          bool &negative
 #endif
                                          ) noexcept {
-  if (!std::is_same<UC, char>::value) {
+  if FASTFLOAT_CONSTEXPR17 (!std::is_same<UC, char>::value) {
     return false;
   }
   auto const ones = 0x0101010101010101;
@@ -1028,48 +1069,13 @@ parse_number_string(UC const *p, UC const *pend,
 }
 #endif
 
-fastfloat_inline char const *parse_decimal_digits(char const *p,
-                                                  char const *const pend,
-                                                  am_mant_t &i) noexcept {
-  if (p == pend) {
-    return p;
-  }
-  auto const len = am_digits(pend - p);
-  uint64_t chunk = len >= sizeof(uint64_t) ? read_to_uint<uint64_t>(p)
-                                           : read_up_to_8(p, len);
-  while (true) {
-    uint64_t const values = chunk - 0x3030303030303030;
-    uint64_t const non_digits =
-        ((chunk + 0x4646464646464646) | values) & 0x8080808080808080;
-    if (non_digits != 0) {
-      auto const n = countr_zero(non_digits) >> 3;
-      i = i * int_luts<>::small_power_of_ten[n] +
-          parse_8_digit_values((values << (64 - 8 - 8 * n)) << 8);
-      return p + n;
-    }
-    i = i * 100000000 + parse_8_digit_values(values);
-    p += 8;
-    if (p == pend || !is_integer(*p)) {
-      return p;
-    }
-    auto const left = am_digits(pend - p);
-    chunk =
-        left >= 8
-            ? read_to_uint<uint64_t>(p)
-            : (read_to_uint<uint64_t>(pend - 8) >> (64 - 8 - 8 * left)) >> 8;
-  }
-}
-
 template <typename T, typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 parse_int_string(UC const *p, UC const *pend, T &value,
                  parse_options_t<UC> const options) noexcept {
   FASTFLOAT_ASSUME(p < pend); // so dereference without checks
-  from_chars_result_t<UC> answer;
-
-#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
+  from_chars_result_t<UC> answer FASTFLOAT_INDETERMINATE;
   auto const *const first = p;
-#endif
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   // Read sign
   auto const negative = (*p == UC('-'));
@@ -1077,13 +1083,15 @@ parse_int_string(UC const *p, UC const *pend, T &value,
 #pragma warning(push)
 #pragma warning(disable : 4127)
 #endif
-  if (!std::is_signed<T>::value && negative) {
+  if FASTFLOAT_CONSTEXPR17 (!std::is_signed<T>::value) {
+    if fastfloat_unlikely (negative) {
 #ifdef FASTFLOAT_VISUAL_STUDIO
 #pragma warning(pop)
 #endif
-    answer.ec = std::errc::invalid_argument;
-    answer.ptr = p;
-    return answer;
+      answer.ec = std::errc::invalid_argument;
+      answer.ptr = p;
+      return answer;
+    }
   }
   auto sign_length = negative;
   if (chars_format_t(options.format & chars_format::allow_leading_plus)) {
@@ -1092,9 +1100,10 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   p += sign_length;
 #endif
 
+  // Sign parsed, number starts
   auto const *const start_num = p;
 
-  // Skip leading zeros
+// Skip leading zeros
 #if !defined(FASTFLOAT_ISNOT_CHECKED_BOUNDS) &&                                \
     !defined(FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN)
   while (p != pend && *p == UC('0')) {
@@ -1110,127 +1119,108 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   } while (p != pend);
 #endif
-  auto const has_leading_zeros = p > start_num;
-
-  auto const *const start_digits = p;
-
-  if (options.base == 10) {
-    auto const len = static_cast<am_digits>(pend - p);
-#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
-    if (len == 0) {
-#endif
-      if (has_leading_zeros) {
-        value = 0;
-        answer.ec = std::errc();
-        answer.ptr = p;
-        return answer;
-      }
-#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
+  if (p == pend) {
+    auto const has_leading_zeros = p != start_num;
+    if fastfloat_likely (has_leading_zeros) {
+      value = 0;
+      answer.ec = std::errc();
+      answer.ptr = p;
+    } else {
       answer.ec = std::errc::invalid_argument;
       answer.ptr = first;
-      return answer;
     }
-#endif
+    return answer;
+  }
 
-    if FASTFLOAT_CONSTEXPR17 (std::is_same<T, std::uint8_t>::value &&
-                              sizeof(UC) == 1) {
-      uint32_t digits;
+  // Zeros checked, now we can parse the significant digits
+  auto const *const start_digits = p;
 
-      if (len >= sizeof(uint32_t)) {
-        digits = read_to_uint<uint32_t>(p);
-      } else {
-        uint32_t const b0 = static_cast<uint8_t>(p[0]);
-        uint32_t const b1 = (len > 1) ? static_cast<uint8_t>(p[1]) : 0x00u;
-        uint32_t const b2 = (len > 2) ? static_cast<uint8_t>(p[2]) : 0x00u;
-        uint32_t const b3 = 0x00u;
-        digits = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
-      }
+  if fastfloat_likely (options.base == 10) {
+    if FASTFLOAT_CONSTEXPR17 (sizeof(UC) == 1) {
+      const auto length = am_digits(pend - p);
 
-      uint32_t const magic =
-          ((digits + 0x46464646u) | (digits - 0x30303030u)) & 0x80808080u;
-      auto const tz = countr_zero(magic); // 7, 15, 23, 31, or 32
-      auto nd = static_cast<am_digits>(tz >> 3);
-      nd = nd < len ? nd : len;
-#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
-      // External parser already check that this is num and it's exist
-      if (nd == 0) {
-#endif
-        if (has_leading_zeros) {
-          value = 0;
-          answer.ec = std::errc();
-          answer.ptr = p;
+      if FASTFLOAT_CONSTEXPR17 (std::is_same<T, std::uint8_t>::value) {
+        uint32_t digits;
+
+        if (length >= 4) {
+          digits = read_to_uint<uint32_t>(p);
+        } else {
+          uint32_t const b0 = static_cast<uint8_t>(p[0]);
+          uint32_t const b1 = (length > 1) ? static_cast<uint8_t>(p[1]) : 0x00u;
+          uint32_t const b2 = (length > 2) ? static_cast<uint8_t>(p[2]) : 0x00u;
+          uint32_t const b3 = 0x00u;
+          digits = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+        }
+
+        auto const magic =
+            ((digits + 0x46464646u) | (digits - 0x30303030u)) & 0x80808080u;
+        auto const tz = countr_zero(magic); // 7, 15, 23, 31, or 32
+        auto nd = static_cast<am_digits>(tz >> 3);
+        nd = nd < length ? nd : length;
+        if (nd > 3) {
+          const UC *q = p + nd;
+          am_digits rem = length - nd;
+          while (rem) {
+            if (*q < UC('0') || *q > UC('9')) {
+              break;
+            }
+            ++q;
+            --rem;
+          }
+          answer.ec = std::errc::result_out_of_range;
+          answer.ptr = q;
           return answer;
         }
-#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
-        answer.ec = std::errc::invalid_argument;
-        answer.ptr = first;
-        return answer;
-      }
-#endif
-      if (nd > 3) {
-        const UC *q = p + nd;
-        am_digits rem = len - nd;
-        while (rem) {
-          if (*q < UC('0') || *q > UC('9')) {
-            break;
-          }
-          ++q;
-          --rem;
+
+        digits ^= 0x30303030u;
+        digits <<= ((4 - nd) * 8);
+
+        uint32_t const check = ((digits >> 24) & 0xff) |
+                               ((digits >> 8) & 0xff00) |
+                               ((digits << 8) & 0xff0000);
+        if (check > 0x00020505) {
+          answer.ec = std::errc::result_out_of_range;
+          answer.ptr = p + nd;
+          return answer;
         }
-        answer.ec = std::errc::result_out_of_range;
-        answer.ptr = q;
-        return answer;
-      }
-
-      digits ^= 0x30303030u;
-      digits <<= ((4 - nd) * 8);
-
-      uint32_t const check = ((digits >> 24) & 0xff) |
-                             ((digits >> 8) & 0xff00) |
-                             ((digits << 8) & 0xff0000);
-      if (check > 0x00020505) {
-        answer.ec = std::errc::result_out_of_range;
+        value = static_cast<uint8_t>((0x640a01 * digits) >> 24);
+        answer.ec = std::errc();
         answer.ptr = p + nd;
         return answer;
       }
-      value = static_cast<uint8_t>((0x640a01 * digits) >> 24);
-      answer.ec = std::errc();
-      answer.ptr = p + nd;
-      return answer;
-    }
 
-    if FASTFLOAT_CONSTEXPR17 (std::is_same<T, std::uint16_t>::value &&
-                              sizeof(UC) == 1) {
-      if (len >= sizeof(uint32_t)) {
-        auto const digits = read_to_uint<uint32_t>(p);
-        if (is_made_of_4_digits(digits)) {
-          auto v = parse_4_digits(digits);
-          if (len >= 5 && is_integer(p[4])) {
-            v = v * 10 + static_cast<uint8_t>(p[4] - '0');
-            if (len >= 6 && is_integer(p[5])) {
-              const UC *q = p + 5;
-              while (q != pend && is_integer(*q)) {
-                ++q;
+      if FASTFLOAT_CONSTEXPR17 (std::is_same<T, std::uint16_t>::value) {
+        if (length >= 4) {
+          auto const digits = read_to_uint<uint32_t>(p);
+          if (is_made_of_4_digits(digits)) {
+            auto v = parse_4_digits(digits);
+            if (length >= 5 && is_integer(p[4])) {
+              v = v * 10 + static_cast<uint8_t>(p[4] - '0');
+              if (length >= 6 && is_integer(p[5])) {
+                const UC *q = p + 5;
+                while (q != pend && is_integer(*q)) {
+                  ++q;
+                }
+                answer.ec = std::errc::result_out_of_range;
+                answer.ptr = q;
+                return answer;
               }
-              answer.ec = std::errc::result_out_of_range;
-              answer.ptr = q;
-              return answer;
-            }
-            if (v > std::numeric_limits<uint16_t>::max()) {
-              answer.ec = std::errc::result_out_of_range;
+              if (v > std::numeric_limits<uint16_t>::max()) {
+                answer.ec = std::errc::result_out_of_range;
+                answer.ptr = p + 5;
+                return answer;
+              }
+              value = static_cast<uint16_t>(v);
+              answer.ec = std::errc();
               answer.ptr = p + 5;
               return answer;
             }
+            // 4 digits
             value = static_cast<uint16_t>(v);
             answer.ec = std::errc();
-            answer.ptr = p + 5;
+            answer.ptr = p + 4;
             return answer;
           }
-          // 4 digits
-          value = static_cast<uint16_t>(v);
-          answer.ec = std::errc();
-          answer.ptr = p + 4;
-          return answer;
         }
       }
     }
@@ -1238,40 +1228,34 @@ parse_int_string(UC const *p, UC const *pend, T &value,
 
   am_mant_t i = 0;
 
-  if (sizeof(UC) == 1 && options.base == 10 && !is_constant_evaluated()) {
-    char const *const start = reinterpret_cast<char const *>(p);
-    p += parse_decimal_digits(start, start + (pend - p), i) - start;
+  if fastfloat_likely (options.base == 10) {
+    loop_parse_if_digits(p, pend, i); // use SIMD if possible
   } else {
-    if (options.base == 10) {
-      loop_parse_if_digits(p, pend, i); // use SIMD if possible
-    } else
-      while (p != pend) {
-        auto const digit = ch_to_digit(*p);
-        if (digit >= options.base) {
-          break;
-        }
-        i = am_mant_t(options.base) * i + digit;
-        ++p;
+    while (p != pend) {
+      auto const digit = ch_to_digit(*p);
+      if (digit >= options.base) {
+        break;
       }
+      i = am_mant_t(options.base) * i + digit;
+      ++p;
+    }
   }
 
-  auto const digit_count = static_cast<am_digits>(p - start_digits);
-
-#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
-  // External parser already check that this is num and it's exist
-  if (digit_count == 0) {
-    answer.ec = std::errc::invalid_argument;
-    answer.ptr = first;
-    return answer;
-  }
-#endif
-
-  // all numbers parsed, save progress
+  // All numbers parsed, save progress
   answer.ptr = p;
 
-  // check u64 overflow
+  // Check u64 overflow
+  auto const digit_count = am_digits(p - start_digits);
   auto const max_digits = max_digits_u64(options.base);
   auto const ms = min_safe_u64(options.base);
+
+  // The overflow check is a bit tricky, but it is correct.
+  // The first condition checks if we have more digits than the maximum allowed
+  // for u64. The second condition checks if we have exactly the maximum number
+  // of digits, but the first digit is not '1', which would cause an overflow.
+  // The third condition checks if we have exactly the maximum number of digits
+  // and the first digit is '1', but the rest of the digits are greater than the
+  // maximum safe value for u64.
   if (digit_count + 1 >= max_digits &&
       (digit_count + (*start_digits != UC('1')) > max_digits ||
        (digit_count >= max_digits) != (i >= ms))) {
@@ -1280,7 +1264,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
       return answer;
     }
     if (digit_count == max_digits) {
-      auto const dmax = std::numeric_limits<uint64_t>::max() / ms;
+      auto const dmax = std::numeric_limits<am_mant_t>::max() / ms;
       auto const lead = ch_to_digit(*start_digits);
       if (lead > dmax || (lead == dmax && i < dmax * ms)) {
         answer.ec = std::errc::result_out_of_range;
@@ -1289,7 +1273,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   }
 
-  // check other types overflow
+  // Check other types overflow
   if (!std::is_same<T, am_mant_t>::value) {
     if (i > am_mant_t(std::numeric_limits<T>::max())
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN

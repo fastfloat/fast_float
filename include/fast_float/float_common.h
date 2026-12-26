@@ -1712,8 +1712,10 @@ template <typename = void> struct int_luts {
       1152921504606846976,     1667889514952984961,     2386420683693101056,
       3379220508056640625,     4738381338321616896};
 
+#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
   static constexpr uint32_t small_power_of_ten[] = {
       1, 10, 100, 1000, 10000, 100000, 1000000, 10000000};
+#endif
 };
 
 #if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
@@ -1724,7 +1726,9 @@ template <typename T> constexpr limb_t int_luts<T>::maxdigits_u64[];
 
 template <typename T> constexpr uint64_t int_luts<T>::min_safe_u64[];
 
+#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
 template <typename T> constexpr uint32_t int_luts<T>::small_power_of_ten[];
+#endif
 
 #endif
 
