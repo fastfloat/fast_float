@@ -1,3 +1,6 @@
+#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+
 #include "counters/bench.h"
 #include "fast_float/fast_float.h"
 #include <charconv>
@@ -27,7 +30,7 @@ void pretty_print(size_t volume, size_t bytes, std::string name,
     printf(" %5.2f i/b ", agg.fastest_instructions() / bytes);
     printf(" %5.2f i/c ", agg.fastest_instructions() / agg.fastest_cycles());
   }
-  printf("\n");
+  printf("\r\n");
 }
 
 enum class parse_method { standard, fast_float };

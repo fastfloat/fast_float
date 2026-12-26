@@ -1,3 +1,6 @@
+#define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+#define FASTFLOAT_ISNOT_CHECKED_BOUNDS
+
 // Integer parsing benchmark: fast_float::from_chars on integers of various
 // digit counts, either packed in one comma-separated buffer (the parser can
 // look past the number) or as separate exact-length strings.
@@ -19,7 +22,7 @@ static void pretty_print(size_t volume, std::string name,
     printf(" %6.2f i/int ", agg.fastest_instructions() / volume);
     printf(" %5.2f i/c ", agg.fastest_instructions() / agg.fastest_cycles());
   }
-  printf("\n");
+  printf("\r\n");
 }
 
 static volatile uint64_t sink = 0;

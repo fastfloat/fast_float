@@ -1,7 +1,11 @@
 name: Alpine Linux
+
 on:
   - push
   - pull_request
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -10,6 +14,7 @@ jobs:
     # loses its INPUT_* variables ("INPUT_APK_TOOLS_URL: unbound variable").
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: true
       matrix:
         arch:
           - x86_64
@@ -39,7 +44,9 @@ jobs:
             build-base
       - name: Prepare
         run: |
-          cmake -DFASTFLOAT_TEST=ON -B build
+          cmake \
+            -DFASTFLOAT_TEST=ON \
+            -B build
         shell: alpine.sh {0}
       - name: Build
         run: |
@@ -47,5 +54,8 @@ jobs:
         shell: alpine.sh {0}
       - name: Test
         run: |
-          ctest --test-dir build -R basictest
+          ctest \
+            --test-dir build \
+            -R basictest \
+            --output-on-failure
         shell: alpine.sh {0}

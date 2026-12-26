@@ -29,9 +29,9 @@ template <typename T> static void check(std::string const &s) {
     bool const ok = ra.ec == rb.ec && ra.ptr == rb.ptr &&
                     (ra.ec == std::errc() ? a == b : a == T(7));
     if (!ok) {
-      std::printf("mismatch: sizeof(T)=%zu signed=%d input='%.*s'\n"
-                  "  fast_float: ec=%d ptr=%td value=%lld\n"
-                  "  std:        ec=%d ptr=%td value=%lld\n",
+      std::printf("mismatch: sizeof(T)=%zu signed=%d input='%.*s'\r\n"
+                  "  fast_float: ec=%d ptr=%td value=%lld\r\n"
+                  "  std:        ec=%d ptr=%td value=%lld\r\n",
                   sizeof(T), int(std::is_signed<T>::value), int(len), first,
                   int(ra.ec), ra.ptr - first, static_cast<long long>(a),
                   int(rb.ec), rb.ptr - first, static_cast<long long>(b));
@@ -52,13 +52,13 @@ static void check_all_types(std::string const &s) {
 }
 
 template <typename T> static void check_exact(std::string const &s, int base) {
-  std::unique_ptr<char[]> const buffer(new char[s.size()]);
-  std::unique_ptr<char16_t[]> const wide(new char16_t[s.size()]);
+  auto const buffer(std::make_unique<char[]>(s.size()));
+  auto const wide(std::make_unique<char16_t[]>(s.size()));
   for (size_t i = 0; i < s.size(); i++) {
     buffer[i] = s[i];
     wide[i] = char16_t(static_cast<unsigned char>(s[i]));
   }
-  char const *const first = buffer.get();
+  auto const *const first = buffer.get();
   T a = 7, b = 7, c = 7;
   auto const ra = fast_float::from_chars(first, first + s.size(), a, base);
   auto const rb = std::from_chars(first, first + s.size(), b, base);
@@ -67,7 +67,7 @@ template <typename T> static void check_exact(std::string const &s, int base) {
   checks++;
   if (ra.ec != rb.ec || ra.ptr != rb.ptr || a != b || rc.ec != rb.ec ||
       rc.ptr - wide.get() != rb.ptr - first || c != b) {
-    std::printf("mismatch: sizeof(T)=%zu signed=%d base=%d input='%s'\n",
+    std::printf("mismatch: sizeof(T)=%zu signed=%d base=%d input='%s'\r\n",
                 sizeof(T), int(std::is_signed<T>::value), base, s.c_str());
     std::exit(EXIT_FAILURE);
   }
@@ -96,14 +96,14 @@ static std::string to_base(uint64_t v, int base) {
 
 static void check_limits() {
   uint64_t const limits[] = {0,
-                             uint64_t((std::numeric_limits<int8_t>::max)()),
-                             uint64_t((std::numeric_limits<uint8_t>::max)()),
-                             uint64_t((std::numeric_limits<int16_t>::max)()),
-                             uint64_t((std::numeric_limits<uint16_t>::max)()),
-                             uint64_t((std::numeric_limits<int32_t>::max)()),
-                             uint64_t((std::numeric_limits<uint32_t>::max)()),
-                             uint64_t((std::numeric_limits<int64_t>::max)()),
-                             (std::numeric_limits<uint64_t>::max)()};
+                             uint64_t(std::numeric_limits<int8_t>::max()),
+                             uint64_t(std::numeric_limits<uint8_t>::max()),
+                             uint64_t(std::numeric_limits<int16_t>::max()),
+                             uint64_t(std::numeric_limits<uint16_t>::max()),
+                             uint64_t(std::numeric_limits<int32_t>::max()),
+                             uint64_t(std::numeric_limits<uint32_t>::max()),
+                             uint64_t(std::numeric_limits<int64_t>::max()),
+                             std::numeric_limits<uint64_t>::max()};
   char const *const signs[] = {"", "-"};
   char const *const suffixes[] = {"", ",", ",12345678901234567890"};
   for (int base = 2; base <= 36; base++) {
@@ -171,6 +171,9 @@ static void check_random_digits() {
 }
 
 int main() {
+  check_all_types("x");
+  check_all_types("-x");
+  check_all_types("000x");
   check_limits();
   check_random_digits();
   char const *const suffixes[] = {"",     ",",    "]",  ".5",       "e3",

@@ -2,6 +2,9 @@ name: MSYS2-CLANG-CI
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   windows-mingw:
     name: ${{ matrix.msystem }}
