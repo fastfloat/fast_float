@@ -48,18 +48,17 @@ chars_format const formats[] = {
     chars_format::javascript,
     chars_format::javascript | chars_format::allow_leading_plus};
 
-template <typename UC>
-fastfloat_inline void print(std::basic_string_view<UC> const &s) {
+template <typename UC> void print(std::basic_string_view<UC> const &s) {
   for (auto c : s) {
     std::cerr << char(c);
   }
 }
 
 template <typename T, typename UC>
-fastfloat_inline bool same(std::basic_string_view<UC> const &s,
-                           fast_float::from_chars_result_t<UC> r1, T expected,
-                           fast_float::from_chars_result_t<UC> r2, T actual,
-                           char const *what, chars_format fmt) {
+bool same(std::basic_string_view<UC> const &s,
+          fast_float::from_chars_result_t<UC> r1, T expected,
+          fast_float::from_chars_result_t<UC> r2, T actual, char const *what,
+          chars_format fmt) {
   if (r1.ec != r2.ec || r1.ptr != r2.ptr ||
       std::memcmp(&expected, &actual, sizeof(T)) != 0) {
     std::cerr << what << ": mismatch on \"";
@@ -74,8 +73,7 @@ fastfloat_inline bool same(std::basic_string_view<UC> const &s,
 // from_chars<Hints> and from_chars_advanced<Hints> against the same calls
 // without hints.
 template <performance_hints Hints, typename T, typename UC>
-fastfloat_inline bool same_result(std::basic_string_view<UC> const &s,
-                                  chars_format fmt) {
+bool same_result(std::basic_string_view<UC> const &s, chars_format fmt) {
   UC const *first = s.data();
   UC const *last = s.data() + s.size();
   T expected = T(-12345);
@@ -105,8 +103,7 @@ fastfloat_inline bool same_result(std::basic_string_view<UC> const &s,
 
 // The parser's own result also tells which error it found, and where.
 template <bool json, typename UC>
-fastfloat_inline bool same_parse(std::basic_string_view<UC> const &s,
-                                 chars_format fmt) {
+bool same_parse(std::basic_string_view<UC> const &s, chars_format fmt) {
   UC const *first = s.data();
   UC const *last = s.data() + s.size();
   fast_float::parse_options_t<UC> const options(fmt);
@@ -129,8 +126,7 @@ fastfloat_inline bool same_parse(std::basic_string_view<UC> const &s,
   return ok;
 }
 
-template <typename UC>
-fastfloat_inline bool check(std::string_view const &ascii) {
+template <typename UC> bool check(std::string_view const &ascii) {
   auto const &s = ascii;
   // The JavaScript formats have their own parser: no parse-level check.
   if (!same_parse<false>(s, chars_format::general) ||
@@ -153,13 +149,13 @@ fastfloat_inline bool check(std::string_view const &ascii) {
   return true;
 }
 
-fastfloat_inline bool check_all(std::string_view const &s) {
+bool check_all(std::string_view const &s) {
   return check<char>(s) && check<char16_t>(s) && check<char32_t>(s);
 }
 
 // With assume_round_to_nearest, the results must still be those of strtod in
 // the default rounding mode.
-fastfloat_inline bool check_nearest_double(std::string_view s) {
+bool check_nearest_double(std::string_view s) {
   auto const expected = std::strtod(s.data(), nullptr);
   double result FASTFLOAT_INDETERMINATE;
   auto const answer =
@@ -172,7 +168,7 @@ fastfloat_inline bool check_nearest_double(std::string_view s) {
   return true;
 }
 
-fastfloat_inline bool check_nearest_float(std::string_view s) {
+bool check_nearest_float(std::string_view s) {
   auto const expected = std::strtof(s.data(), nullptr);
   float result FASTFLOAT_INDETERMINATE;
   auto const answer =
@@ -185,7 +181,7 @@ fastfloat_inline bool check_nearest_float(std::string_view s) {
   return true;
 }
 
-fastfloat_inline bool check_nearest() {
+bool check_nearest() {
 #if (FLT_EVAL_METHOD == 0) || (FLT_EVAL_METHOD == 1)
   if (!fast_float::detail::rounds_to_nearest<true>()) {
     std::cerr << "assume_round_to_nearest is ignored\n";
@@ -238,13 +234,12 @@ fastfloat_inline bool check_nearest() {
   return true;
 }
 
-template <typename T> fastfloat_inline bool same_bits(T a, T b) {
+template <typename T> bool same_bits(T a, T b) {
   return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
 // integer_times_pow10<Hints> against integer_times_pow10.
-template <performance_hints Hints>
-fastfloat_inline bool check_integer_times_pow10() {
+template <performance_hints Hints> bool check_integer_times_pow10() {
   std::mt19937_64 gen(5678);
   for (size_t i = 0; i < 200000; i++) {
     uint64_t const word = gen();
@@ -279,7 +274,7 @@ fastfloat_inline bool check_integer_times_pow10() {
 }
 
 // Bytes with the high bit set, such as 0xB0..0xB9, are not digits.
-fastfloat_inline bool check_high_bytes() {
+bool check_high_bytes() {
   for (int b = 0; b < 256; ++b) {
     std::string const s = std::string("1") + char(b) + "5";
     if (!check_all(s)) {
@@ -302,7 +297,7 @@ fastfloat_inline bool check_high_bytes() {
 }
 
 // The other overloads still resolve as before.
-fastfloat_inline bool check_overloads() {
+bool check_overloads() {
   std::string_view const input = "-12.5";
   char const *first = input.data();
   char const *last = input.data() + input.size();
@@ -347,7 +342,7 @@ fastfloat_inline bool check_overloads() {
 
 // The short path must leave some decimal points to the usual parser: check the
 // test for these characters, and the results with every char as decimal point.
-template <typename UC> fastfloat_inline bool check_decimal_point_class() {
+template <typename UC> bool check_decimal_point_class() {
   for (int i = -256; i < 512; i++) {
     UC const c = UC(i);
     bool const expected = fast_float::is_integer(c) || c == UC('+') ||
@@ -361,7 +356,7 @@ template <typename UC> fastfloat_inline bool check_decimal_point_class() {
   return true;
 }
 
-template <typename T> fastfloat_inline bool check_all_decimal_points() {
+template <typename T> bool check_all_decimal_points() {
   for (int i = 0; i < 256; i++) {
     char const c = char(i);
     std::string const point(1, c);
