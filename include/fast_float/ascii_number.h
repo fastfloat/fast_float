@@ -319,7 +319,6 @@ fastfloat_inline uint64_t parse_16_digits(__m128i data) noexcept {
   return read(digits);
 #endif
 }
-#endif // FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
 
 // credit @hedgehoginthecpp
 fastfloat_inline void parse_16_digits_and_update(char const *p,
@@ -343,6 +342,7 @@ fastfloat_inline void parse_16_digits_and_update(char const *p,
   _mm_storel_epi64(reinterpret_cast<__m128i *>(&value), result);
 #endif
 }
+#endif // FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
 
 #if FASTFLOAT_X86_SIMD >= 42
 // credit @hedgehoginthecpp
