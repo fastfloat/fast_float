@@ -141,16 +141,6 @@ uint64_t simd_read8(UC const *) {
 }
 
 // credit  @aqrit
-fastfloat_inline constexpr uint32_t parse_8_digits(uint64_t val) noexcept {
-  uint64_t const mask = 0x000000FF000000FF;
-  uint64_t const mul1 = 0x000F424000000064; // 100 + (1000000ULL << 32)
-  uint64_t const mul2 = 0x0000271000000001; // 1 + (10000ULL << 32)
-  val -= 0x3030303030303030;
-  val = (val * 10) + (val >> 8); // val = (val * 2561) >> 8;
-  val = (((val & mask) * mul1) + (((val >> 16) & mask) * mul2)) >> 32;
-  return static_cast<uint32_t>(val);
-}
-
 // Same as parse_8_digits(uint64_t), but each byte already holds the value of
 // its digit (0..9) instead of its ASCII code. Zero bytes act as leading zeros.
 fastfloat_inline constexpr uint32_t
@@ -161,6 +151,11 @@ parse_8_digit_values(uint64_t val) noexcept {
   val = (val * 10) + (val >> 8);            // val = (val * 2561) >> 8;
   val = (((val & mask) * mul1) + (((val >> 16) & mask) * mul2)) >> 32;
   return static_cast<uint32_t>(val);
+}
+
+fastfloat_inline constexpr uint32_t parse_8_digits(uint64_t val) noexcept {
+  val -= 0x3030303030303030;
+  return parse_8_digit_values(val);
 }
 
 // Call this if chars are definitely 8 digits.
@@ -324,6 +319,7 @@ fastfloat_inline uint64_t parse_16_digits(__m128i data) noexcept {
   return read(digits);
 #endif
 }
+#endif // FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
 
 // credit @hedgehoginthecpp
 fastfloat_inline void parse_16_digits_and_update(char const *p,
@@ -469,24 +465,9 @@ simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
 #endif
   return false;
 }
-#else
-template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-parse_digits_until_19(UC const *&p, UC const *pend,
-                      am_mant_t &mantissa) noexcept {
-  do {
-    mantissa = mantissa * 10 + static_cast<uint8_t>(*p - UC('0'));
-  } while (++p != pend && mantissa < minimal_nineteen_digit_integer);
-}
-#endif
 
-// MSVC SFINAE is broken pre-VS2017
-#if defined(_MSC_VER) && _MSC_VER <= 1900
-template <typename UC>
-#else
-template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
-#endif
 // dummy for compiler
+template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
 constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
