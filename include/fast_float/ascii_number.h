@@ -696,8 +696,7 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   }
   am_mant_t const ones = 0x0101010101010101;
   am_mant_t const high = 0x8080808080808080;
-  FASTFLOAT_ASSUME(pend - p >= 1 && pend - p <= 8);
-  auto const n = limb_t(pend - p); // in [1, 8]
+  auto const n = static_cast<am_digits>(pend - p); // in [1, 8]
   auto const w = read_up_to_8(reinterpret_cast<char const *>(p), n);
   // Per byte, the high bit tells us whether it is one of our n characters.
   auto const in_range = (~am_mant_t(0) >> (64 - 8 * n)) & high;
@@ -715,8 +714,8 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
       (first == uint8_t('-')) | (allow_plus & (first == uint8_t('+')));
 #endif
   // the high bit of the last decimal point (or 0 if there is none)
-  am_bits_t const lz = leading_zeroes(dot | 1);
-  am_bits_t const last_dot_bit = 63 - lz;
+  auto const lz = static_cast<limb_t>(leading_zeroes(dot | 1));
+  auto const last_dot_bit = static_cast<limb_t>(63 - lz);
   // We need at least one digit, at most one decimal point (once the last one is
   // shifted to the top bit, no other remains), and nothing else.
   if (((digits | dot
@@ -738,7 +737,8 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   // The sign becomes a leading zero.
   c ^= uint64_t(has_sign) * (first ^ uint8_t('0'));
 #endif
-  am_bits_t const length = n - am_bits_t(dot != 0); // in [1, 8]
+  auto const length = n - (dot != 0); // in [1, 8]
+  FASTFLOAT_ASSUME(length >= 1 && length <= 8);
   // The digit values, right-aligned so that the missing leading digits are
   // zeros: the bytes after the last digit are shifted out.
   auto d = (c ^ 0x3030303030303030) << (8 * (8 - length));
