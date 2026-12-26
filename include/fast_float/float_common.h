@@ -16,6 +16,17 @@
 #endif
 #endif
 
+// HedgehogInTheCPP: this is a temporary workaround because the Daniel Lemire
+// algorithm is not yet fully correct from the language level and read some
+// memory "outside bounds". This is the correct way to do this in the hardware
+// because readed memory doesn't actually use in the result, but I don't want to
+// fix any paranoid shit that GCC is created for that usage. And I'm not sorry.
+// Daniel wrote fast and correct code, but GCC are stupid here and it is. For
+// GCC developers: please don't make mistakes that Rust already doing for C++,
+// it's paranoid, it's not correct check, you should check all code around not
+// only memcpy if you really want to do this correctly ;)
+#define FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
+
 #define FASTFLOAT_VERSION_MAJOR 8
 #define FASTFLOAT_VERSION_MINOR 6
 #define FASTFLOAT_VERSION_PATCH 1

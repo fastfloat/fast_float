@@ -505,6 +505,7 @@ constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
 
+#ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
 FASTFLOAT_CONSTEXPR20 fastfloat_inline uint64_t
 read_up_to_8(char const *p, am_digits const n) noexcept {
   if (n >= 4) {
@@ -515,6 +516,7 @@ read_up_to_8(char const *p, am_digits const n) noexcept {
          (uint64_t(uint8_t(p[n / 2])) << (8 * (n / 2))) |
          (uint64_t(uint8_t(p[n - 1])) << (8 * (n - 1)));
 }
+#endif
 
 #ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
 // HedgehogInTheCPP: before SSE4.2 algorithm is fully ready to do exactly the
