@@ -85,13 +85,7 @@ read_to_uint(UC const *chars) noexcept {
 
 // Load 16 bytes unaligned to SIMD register.
 template <typename B>
-fastfloat_inline
-#if FASTFLOAT_ARM_NEON
-    uint16x8_t
-#elif FASTFLOAT_X86_SIMD
-    __m128i
-#endif
-    load_16_bytes(const B *bytes) noexcept {
+fastfloat_inline auto load_16_bytes(const B *bytes) noexcept {
   FASTFLOAT_SIMD_DISABLE_WARNINGS
   // 16 bytes with unaligned SIMD instruction -> all fine.
   return
@@ -542,7 +536,6 @@ fastfloat_inline char const *parse_decimal_digits(char const *p,
     chunk = read_up_to_8(p, left >= 8 ? 8 : left);
   }
 }
-#endif
 
 template <typename UC, FASTFLOAT_ENABLE_IF(!std::is_same<UC, char>::value) = 0>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
