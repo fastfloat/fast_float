@@ -380,7 +380,7 @@ template <typename = void> struct pow5_tables {
   static constexpr limb_t small_step = 13;
 #endif
   static constexpr limb_t large_step = 135;
-  static constexpr limb small_power_of_5[] = {
+  static constexpr limb small_power_of_5[small_step + 1] = {
       1U,
       5U,
       25U,
