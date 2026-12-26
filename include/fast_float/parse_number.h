@@ -21,9 +21,10 @@ namespace detail {
  * strings a null-free and fixed.
  **/
 template <typename T, typename UC>
-fastfloat_noinline from_chars_result_t<UC> constexpr parse_infnan(
-    UC const *first, UC const *const last, T &value,
-    const chars_format fmt) noexcept {
+fastfloat_noinline from_chars_result_t<UC>
+    FASTFLOAT_CONSTEXPR20 parse_infnan(UC const *first, UC const *const last,
+                                       T &value,
+                                       const chars_format fmt) noexcept {
   FASTFLOAT_ASSUME(first < last); // so dereference without checks
   from_chars_result_t<UC> answer;
   answer.ptr = first;
