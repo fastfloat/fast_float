@@ -430,9 +430,6 @@ parse_digits_until_19(UC const *&p, UC const *pend,
 // parse_8_digits()) ensures we don't load SIMD registers twice.
 fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
 simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
-  if (is_constant_evaluated()) {
-    return false;
-  }
 #if FASTFLOAT_USE_SIMD
   auto const data = load_16_bytes(chars);
 #if FASTFLOAT_X86_SIMD
