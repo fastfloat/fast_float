@@ -3,6 +3,7 @@
 // do not disturb the other overloads.
 #include "fast_float/fast_float.h"
 
+#include <array>
 #include <cfloat>
 #include <cstdint>
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include <iostream>
 #include <limits>
 #include <random>
+#include <string_view>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -47,17 +49,18 @@ chars_format const formats[] = {
     chars_format::javascript,
     chars_format::javascript | chars_format::allow_leading_plus};
 
-template <typename UC> void print(std::basic_string<UC> const &s) {
-  for (UC c : s) {
+template <typename UC>
+fastfloat_inline void print(std::basic_string_view<UC> const &s) {
+  for (auto c : s) {
     std::cerr << char(c);
   }
 }
 
 template <typename T, typename UC>
-bool same(std::basic_string<UC> const &s,
-          fast_float::from_chars_result_t<UC> r1, T expected,
-          fast_float::from_chars_result_t<UC> r2, T actual, char const *what,
-          chars_format fmt) {
+fastfloat_inline bool same(std::basic_string_view<UC> const &s,
+                           fast_float::from_chars_result_t<UC> r1, T expected,
+                           fast_float::from_chars_result_t<UC> r2, T actual,
+                           char const *what, chars_format fmt) {
   if (r1.ec != r2.ec || r1.ptr != r2.ptr ||
       std::memcmp(&expected, &actual, sizeof(T)) != 0) {
     std::cerr << what << ": mismatch on \"";
@@ -72,7 +75,8 @@ bool same(std::basic_string<UC> const &s,
 // from_chars<Hints> and from_chars_advanced<Hints> against the same calls
 // without hints.
 template <performance_hints Hints, typename T, typename UC>
-bool same_result(std::basic_string<UC> const &s, chars_format fmt) {
+fastfloat_inline bool same_result(std::basic_string_view<UC> const &s,
+                                  chars_format fmt) {
   UC const *first = s.data();
   UC const *last = s.data() + s.size();
   T expected = T(-12345);
@@ -102,7 +106,8 @@ bool same_result(std::basic_string<UC> const &s, chars_format fmt) {
 
 // The parser's own result also tells which error it found, and where.
 template <bool json, typename UC>
-bool same_parse(std::basic_string<UC> const &s, chars_format fmt) {
+fastfloat_inline bool same_parse(std::basic_string_view<UC> const &s,
+                                 chars_format fmt) {
   UC const *first = s.data();
   UC const *last = s.data() + s.size();
   fast_float::parse_options_t<UC> const options(fmt);
@@ -125,8 +130,9 @@ bool same_parse(std::basic_string<UC> const &s, chars_format fmt) {
   return ok;
 }
 
-template <typename UC> bool check(std::string const &ascii) {
-  std::basic_string<UC> const s(ascii.begin(), ascii.end());
+template <typename UC>
+fastfloat_inline bool check(std::string_view const &ascii) {
+  auto const &s = ascii;
   // The JavaScript formats have their own parser: no parse-level check.
   if (!same_parse<false>(s, chars_format::general) ||
       !same_parse<false>(s, chars_format::general |
@@ -148,17 +154,17 @@ template <typename UC> bool check(std::string const &ascii) {
   return true;
 }
 
-bool check_all(std::string const &s) {
+fastfloat_inline bool check_all(std::string_view const &s) {
   return check<char>(s) && check<char16_t>(s) && check<char32_t>(s);
 }
 
 // With assume_round_to_nearest, the results must still be those of strtod in
 // the default rounding mode.
-bool check_nearest_double(char const *s) {
-  double const expected = std::strtod(s, nullptr);
+fastfloat_inline bool check_nearest_double(std::string_view s) {
+  auto const expected = std::strtod(s.data(), s.data() + s.size());
   double result FASTFLOAT_INDETERMINATE;
   auto const answer =
-      fast_float::from_chars<nearest>(s, s + std::strlen(s), result);
+      fast_float::from_chars<nearest>(s.data(), s.data() + s.size(), result);
   if (answer.ec != std::errc() ||
       std::memcmp(&result, &expected, sizeof(double)) != 0) {
     std::cerr << "nearest: mismatch on " << s << "\n";
@@ -167,11 +173,11 @@ bool check_nearest_double(char const *s) {
   return true;
 }
 
-bool check_nearest_float(char const *s) {
-  float const expected = std::strtof(s, nullptr);
+fastfloat_inline bool check_nearest_float(std::string_view s) {
+  auto const expected = std::strtof(s.data(), s.data() + s.size());
   float result FASTFLOAT_INDETERMINATE;
   auto const answer =
-      fast_float::from_chars<nearest>(s, s + std::strlen(s), result);
+      fast_float::from_chars<nearest>(s.data(), s.data() + s.size(), result);
   if (answer.ec != std::errc() ||
       std::memcmp(&result, &expected, sizeof(float)) != 0) {
     std::cerr << "nearest: mismatch on " << s << " (float)\n";
@@ -180,30 +186,30 @@ bool check_nearest_float(char const *s) {
   return true;
 }
 
-bool check_nearest() {
+fastfloat_inline bool check_nearest() {
 #if (FLT_EVAL_METHOD == 0) || (FLT_EVAL_METHOD == 1)
   if (!fast_float::detail::rounds_to_nearest<true>()) {
     std::cerr << "assume_round_to_nearest is ignored\n";
     return false;
   }
 #endif
-  char const *cases[] = {"0",
-                         "-0",
-                         "1",
-                         "-1",
-                         "0.1",
-                         "-0.1",
-                         "1e10",
-                         "-1e10",
-                         "1e-10",
-                         "16777216",
-                         "16777217",
-                         "9007199254740992",
-                         "9007199254740993",
-                         "123456.789",
-                         "-1234.56",
-                         "1e23"};
-  for (char const *s : cases) {
+  const std::string_view cases[] = {"0",
+                                    "-0",
+                                    "1",
+                                    "-1",
+                                    "0.1",
+                                    "-0.1",
+                                    "1e10",
+                                    "-1e10",
+                                    "1e-10",
+                                    "16777216",
+                                    "16777217",
+                                    "9007199254740992",
+                                    "9007199254740993",
+                                    "123456.789",
+                                    "-1234.56",
+                                    "1e23"};
+  for (auto const &s : cases) {
     if (!check_nearest_double(s) || !check_nearest_float(s)) {
       return false;
     }
@@ -233,12 +239,13 @@ bool check_nearest() {
   return true;
 }
 
-template <typename T> bool same_bits(T a, T b) {
+template <typename T> fastfloat_inline bool same_bits(T a, T b) {
   return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
 // integer_times_pow10<Hints> against integer_times_pow10.
-template <performance_hints Hints> bool check_integer_times_pow10() {
+template <performance_hints Hints>
+fastfloat_inline bool check_integer_times_pow10() {
   std::mt19937_64 gen(5678);
   for (size_t i = 0; i < 200000; i++) {
     uint64_t const word = gen();
@@ -263,7 +270,7 @@ template <performance_hints Hints> bool check_integer_times_pow10() {
       return false;
     }
   }
-  int64_t const most_negative = (std::numeric_limits<int64_t>::min)();
+  auto const most_negative = std::numeric_limits<int64_t>::min();
   if (fast_float::integer_times_pow10<Hints>(most_negative, 0) !=
       double(most_negative)) {
     std::cerr << "integer_times_pow10 mismatch on the most negative value\n";
@@ -273,7 +280,7 @@ template <performance_hints Hints> bool check_integer_times_pow10() {
 }
 
 // Bytes with the high bit set, such as 0xB0..0xB9, are not digits.
-bool check_high_bytes() {
+fastfloat_inline bool check_high_bytes() {
   for (int b = 0; b < 256; ++b) {
     std::string const s = std::string("1") + char(b) + "5";
     if (!check_all(s)) {
@@ -283,7 +290,7 @@ bool check_high_bytes() {
   }
   for (int b = 0xB0; b <= 0xB9; ++b) {
     std::string const s = std::string("1") + char(b) + "5";
-    double actual = 0;
+    double actual FASTFLOAT_INDETERMINATE;
     auto const r = fast_float::from_chars<short_numbers>(
         s.data(), s.data() + s.size(), actual);
     if (r.ec != std::errc() || actual != 1.0 || r.ptr != s.data() + 1) {
@@ -296,11 +303,11 @@ bool check_high_bytes() {
 }
 
 // The other overloads still resolve as before.
-bool check_overloads() {
-  std::string const input = "-12.5";
+fastfloat_inline bool check_overloads() {
+  std::string_view const input = "-12.5";
   char const *first = input.data();
   char const *last = input.data() + input.size();
-  double d = 0;
+  double d FASTFLOAT_INDETERMINATE;
   // explicit types
   fast_float::from_chars<double>(first, last, d);
   fast_float::from_chars<double, char>(first, last, d, chars_format::fixed);
@@ -316,7 +323,7 @@ bool check_overloads() {
     return false;
   }
   // integers
-  std::string const integer = "-125";
+  std::string_view const integer = "-125";
   int i = 0;
   fast_float::from_chars(integer.data(), integer.data() + integer.size(), i);
   long l = 0;
@@ -341,7 +348,7 @@ bool check_overloads() {
 
 // The short path must leave some decimal points to the usual parser: check the
 // test for these characters, and the results with every char as decimal point.
-template <typename UC> bool check_decimal_point_class() {
+template <typename UC> fastfloat_inline bool check_decimal_point_class() {
   for (int i = -256; i < 512; i++) {
     UC const c = UC(i);
     bool const expected = fast_float::is_integer(c) || c == UC('+') ||
@@ -355,11 +362,11 @@ template <typename UC> bool check_decimal_point_class() {
   return true;
 }
 
-template <typename T> bool check_all_decimal_points() {
+template <typename T> fastfloat_inline bool check_all_decimal_points() {
   for (int i = 0; i < 256; i++) {
     char const c = char(i);
     std::string const point(1, c);
-    for (std::string const &s :
+    for (auto const &s :
          {std::string("5"), std::string("-5"), std::string("+5"),
           std::string(" 5"), point, point + "5", "5" + point, "1" + point + "5",
           "-" + point + "5", "-1" + point + "5"}) {
@@ -397,7 +404,7 @@ int main() {
       !check_integer_times_pow10<all>()) {
     return EXIT_FAILURE;
   }
-  std::vector<std::string> const cases = {
+  std::array<std::string_view> const cases = {
       "-", "+", "-.", "+.", "-.5", "+.5", "-5", "+5", "--5", "-+5", "+-5",
       "-e5", "-5e", "-5e-3", "-0", "+0", "-0.0", "-1e400", "-1e-400", "-inf",
       "+inf", "-nan", "-infinity", "- 1", " -1", "  +1", "-,5", "-1,5", "-x",
@@ -413,7 +420,7 @@ int main() {
       "i", "n", "Nope", "infx", " 1", "\t1", "_1", "(1)", "#1",
       // hexadecimal digits
       "10", "ff", "1.8", "a.b", "1p4", "-1p-1", "dead.bee", "FFFFFFFF"};
-  for (std::string const &s : cases) {
+  for (auto const &s : cases) {
     if (!check_all(s)) {
       return EXIT_FAILURE;
     }
