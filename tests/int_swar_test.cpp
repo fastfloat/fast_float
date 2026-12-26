@@ -171,6 +171,9 @@ static void check_random_digits() {
 }
 
 int main() {
+  check_all_types("x");
+  check_all_types("-x");
+  check_all_types("000x");
   check_limits();
   check_random_digits();
   char const *const suffixes[] = {"",     ",",    "]",  ".5",       "e3",
