@@ -134,15 +134,8 @@ fastfloat_inline uint64_t simd_read8(char16_t const *chars) noexcept {
 
 #endif
 
-#endif
-
-// MSVC SFINAE is broken pre-VS2017
-#if defined(_MSC_VER) && _MSC_VER <= 1900
-template <typename UC>
-#else
-template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
-#endif
 // dummy for compile
+template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
 uint64_t simd_read8(UC const *) {
   return 0;
 }
