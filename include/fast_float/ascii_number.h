@@ -715,8 +715,8 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
       (first == uint8_t('-')) | (allow_plus & (first == uint8_t('+')));
 #endif
   // the high bit of the last decimal point (or 0 if there is none)
-  limb_t const lz = leading_zeroes(dot | 1);
-  limb_t const last_dot_bit = 63 - lz;
+  am_bits_t const lz = leading_zeroes(dot | 1);
+  am_bits_t const last_dot_bit = 63 - lz;
   // We need at least one digit, at most one decimal point (once the last one is
   // shifted to the top bit, no other remains), and nothing else.
   if (((digits | dot
@@ -738,7 +738,7 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
   // The sign becomes a leading zero.
   c ^= uint64_t(has_sign) * (first ^ uint8_t('0'));
 #endif
-  limb_t const length = n - limb_t(dot != 0); // in [1, 8]
+  am_bits_t const length = n - am_bits_t(dot != 0); // in [1, 8]
   // The digit values, right-aligned so that the missing leading digits are
   // zeros: the bytes after the last digit are shifted out.
   auto d = (c ^ 0x3030303030303030) << (8 * (8 - length));
