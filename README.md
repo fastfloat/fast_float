@@ -1,6 +1,5 @@
 ## fast_float HE edition number parsing library.
-[![Ubuntu 22.04](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22.yml)
-[![Ubuntu 22.04 clang](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22-clang.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu22-clang.yml)
+[![Ubuntu 24.04 clang](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-clang.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-clang.yml)
 [![Ubuntu 24.04](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24.yml)
 [![Ubuntu 24.04 C++20](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-cxx20.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-cxx20.yml)
 [![vs18](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-ci.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/vs18-ci.yml)
