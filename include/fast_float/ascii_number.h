@@ -573,7 +573,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(char const *&p, char const *const pend,
                      am_mant_t &i) noexcept {
 #ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
-    p += parse_decimal_digits(p, p + (pend - p), i) - p;
+  p += parse_decimal_digits(p, p + (pend - p), i) - p;
 #else
   if (!is_constant_evaluated()) {
 #if FASTFLOAT_X86_SIMD >= 42
