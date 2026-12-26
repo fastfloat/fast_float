@@ -52,13 +52,13 @@ static void check_all_types(std::string const &s) {
 }
 
 template <typename T> static void check_exact(std::string const &s, int base) {
-  std::unique_ptr<char[]> const buffer(new char[s.size()]);
-  std::unique_ptr<char16_t[]> const wide(new char16_t[s.size()]);
+  auto const buffer(std::make_unique<char[]>(s.size()));
+  auto const wide(std::make_unique<char16_t[]>(s.size()));
   for (size_t i = 0; i < s.size(); i++) {
     buffer[i] = s[i];
     wide[i] = char16_t(static_cast<unsigned char>(s[i]));
   }
-  char const *const first = buffer.get();
+  auto const *const first = buffer.get();
   T a = 7, b = 7, c = 7;
   auto const ra = fast_float::from_chars(first, first + s.size(), a, base);
   auto const rb = std::from_chars(first, first + s.size(), b, base);
