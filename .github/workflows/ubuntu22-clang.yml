@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install clang++-15
         run: sudo apt-get install -y clang++-15
+      # HedgehogInTheCPP: people should update their outdated code or simply disable warnings for the library.
       #- name: Check for pedantic warnings in pre-C++20 modes (issue 427)
       #  run: |
       #    set -xe
