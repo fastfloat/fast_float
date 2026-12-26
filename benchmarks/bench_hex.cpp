@@ -64,7 +64,7 @@ void bench(std::string const &name, std::vector<std::string> const &lines,
     std::printf(" %8.2f i/f %8.2f c/f %6.2f i/c", instructions / n, cycles / n,
                 instructions / cycles);
   }
-  std::printf("\n");
+  std::printf("\r\n");
 }
 
 template <typename T>
@@ -183,7 +183,7 @@ void fileload(std::string const &filename) {
 }
 
 void random_values(size_t n) {
-  std::printf("# random doubles in [0,1)\n");
+  std::printf("# random doubles in [0,1)\r\n");
   std::mt19937_64 rng(42);
   std::uniform_real_distribution<double> dis(0, 1);
   std::vector<double> values;
@@ -195,10 +195,10 @@ void random_values(size_t n) {
 
 int main(int argc, char **argv) {
   if (collector.has_events()) {
-    std::printf("# Using hardware counters\n");
+    std::printf("# Using hardware counters\r\n");
   }
 #ifndef HAVE_STD_FROM_CHARS_FLOAT
-  std::printf("# std::from_chars for floats is not available\n");
+  std::printf("# std::from_chars for floats is not available\r\n");
 #endif
   if (argc > 1) {
     fileload(argv[1]);

@@ -29,9 +29,9 @@ template <typename T> static void check(std::string const &s) {
     bool const ok = ra.ec == rb.ec && ra.ptr == rb.ptr &&
                     (ra.ec == std::errc() ? a == b : a == T(7));
     if (!ok) {
-      std::printf("mismatch: sizeof(T)=%zu signed=%d input='%.*s'\n"
-                  "  fast_float: ec=%d ptr=%td value=%lld\n"
-                  "  std:        ec=%d ptr=%td value=%lld\n",
+      std::printf("mismatch: sizeof(T)=%zu signed=%d input='%.*s'\r\n"
+                  "  fast_float: ec=%d ptr=%td value=%lld\r\n"
+                  "  std:        ec=%d ptr=%td value=%lld\r\n",
                   sizeof(T), int(std::is_signed<T>::value), int(len), first,
                   int(ra.ec), ra.ptr - first, static_cast<long long>(a),
                   int(rb.ec), rb.ptr - first, static_cast<long long>(b));
@@ -67,7 +67,7 @@ template <typename T> static void check_exact(std::string const &s, int base) {
   checks++;
   if (ra.ec != rb.ec || ra.ptr != rb.ptr || a != b || rc.ec != rb.ec ||
       rc.ptr - wide.get() != rb.ptr - first || c != b) {
-    std::printf("mismatch: sizeof(T)=%zu signed=%d base=%d input='%s'\n",
+    std::printf("mismatch: sizeof(T)=%zu signed=%d base=%d input='%s'\r\n",
                 sizeof(T), int(std::is_signed<T>::value), base, s.c_str());
     std::exit(EXIT_FAILURE);
   }

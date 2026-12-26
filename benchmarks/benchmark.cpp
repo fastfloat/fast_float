@@ -68,7 +68,7 @@ time_it_ns(std::vector<std::basic_string<CharT>> &lines, T const &function,
     aggregate.push_back(collector.end());
 
     if (ts == 0 && !printed_bug) {
-      printf("bug\n");
+      printf("bug\r\n");
       printed_bug = true;
     }
   }
@@ -133,7 +133,7 @@ void pretty_print(uint64_t volume, size_t number_of_floats, std::string name,
     printf(" %8.2f bm/f ", branch_misses_avg / number_of_floats);
     printf(" %8.2f GHz ", cycles_min / min_ns);
   }
-  printf("\n");
+  printf("\r\n");
 }
 #else
 template <class T, class CharT>
@@ -155,7 +155,7 @@ time_it_ns(std::vector<std::basic_string<CharT>> &lines, T const &function,
     min_value = min_value < dif ? min_value : dif;
 
     if (ts == 0 && !printed_bug) {
-      printf("bug\n");
+      printf("bug\r\n");
       printed_bug = true;
     }
   }
@@ -170,7 +170,7 @@ void pretty_print(uint64_t volume, size_t number_of_floats,
          volumeMB * 1000000000 / result.first,
          (result.second - result.first) * 100.0 / result.second);
   printf("%8.2f Mfloat/s  ", number_of_floats * 1000 / result.first);
-  printf(" %8.2f ns/f \n", double(result.first) / number_of_floats);
+  printf(" %8.2f ns/f \r\n", double(result.first) / number_of_floats);
 }
 #endif
 

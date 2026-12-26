@@ -29,7 +29,7 @@ void pretty_print(size_t volume, size_t bytes, std::string name,
     printf(" %5.2f i/b ", agg.fastest_instructions() / bytes);
     printf(" %5.2f i/c ", agg.fastest_instructions() / agg.fastest_cycles());
   }
-  printf("\n");
+  printf("\r\n");
 }
 
 fastfloat_inline const char *seek_ip_end(const char *p, const char *pend) {
