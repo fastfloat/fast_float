@@ -30,14 +30,14 @@ fastfloat_inline FASTFLOAT_CONSTEVAL bool has_simd_opt() noexcept {
 // Next function can be micro-optimized, but compilers are entirely
 // able to optimize it well.
 template <typename UC>
-fastfloat_inline constexpr bool is_integer(UC c) noexcept {
+fastfloat_inline constexpr bool is_integer(UC c, base_t base = 10) noexcept {
   // UC can be signed (wchar_t is a signed int on Linux and macOS), and the
   // subtraction is then promoted to int and overflows for code units near the
   // bottom of the range. Subtracting in the unsigned type wraps instead, which
   // selects the same code units, as ch_to_digit already does.
   using UnsignedUC = typename std::make_unsigned<UC>::type;
   return static_cast<UnsignedUC>(static_cast<UnsignedUC>(c) -
-                                 static_cast<UnsignedUC>(UC('0'))) <= 9u;
+                                 static_cast<UnsignedUC>(UC('0'))) < base;
 }
 
 #if FASTFLOAT_HAS_BYTESWAP
@@ -1102,8 +1102,7 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   auto const *const start_num = p;
 
 // Skip leading zeros
-#if !defined(FASTFLOAT_ISNOT_CHECKED_BOUNDS) &&                                \
-    !defined(FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN)
+#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
   while (p != pend && *p == UC('0')) {
     ++p;
   }
@@ -1118,9 +1117,10 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   } while (p != pend);
 #endif
   if (p == pend
-#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
-      // External parser already check that this is num and it's exist
-      || !is_integer(*p)
+#if !defined(FASTFLOAT_ISNOT_CHECKED_BOUNDS) ||                                \
+    !defined(FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN)
+          // External parser already check that this is num and it's exist
+          || !is_integer(*p, options.base);
 #endif
   ) {
     auto const has_leading_zeros = p != start_num;
