@@ -505,8 +505,8 @@ constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
 
-fastfloat_inline uint64_t read_up_to_8(char const *p,
-                                       am_digits const n) noexcept {
+FASTFLOAT_CONSTEXPR20 fastfloat_inline uint64_t
+read_up_to_8(char const *p, am_digits const n) noexcept {
   if (n >= 4) {
     return uint64_t(read_to_uint<uint32_t>(p)) |
            (uint64_t(read_to_uint<uint32_t>(p + n - 4)) << (8 * (n - 4)));
@@ -573,7 +573,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(char const *&p, char const *const pend,
                      am_mant_t &i) noexcept {
 #ifndef FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM
-  p += parse_decimal_digits(p, p + (pend - p), i) - p;
+    p += parse_decimal_digits(p, p + (pend - p), i) - p;
 #else
   if (!is_constant_evaluated()) {
 #if FASTFLOAT_X86_SIMD >= 42
