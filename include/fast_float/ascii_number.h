@@ -776,15 +776,15 @@ parse_number_string_impl(UC const *p, UC const *pend,
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   // C++17 20.19.3.(7.1) explicitly forbids '+' sign here
   answer.negative = *p == UC('-');
-  bool const has_sign =
+  auto const has_sign =
       answer.negative ||
       (!json_fmt &&
        chars_format_t(options.format & chars_format::allow_leading_plus) &&
        *p == UC('+'));
   if FASTFLOAT_CONSTEXPR17 (branchless_sign && !json_fmt && !javascript_fmt) {
-    uint64_t const c =
+    auto const c =
         uint64_t(static_cast<typename std::make_unsigned<UC>::type>(*p));
-    uint64_t skip = (((c ^ uint64_t('-')) - 1) >> 63);
+    auto skip = (((c ^ uint64_t('-')) - 1) >> 63);
     if (chars_format_t(options.format & chars_format::allow_leading_plus)) {
       skip |= (((c ^ uint64_t('+')) - 1) >> 63);
     }
@@ -1117,7 +1117,12 @@ parse_int_string(UC const *p, UC const *pend, T &value,
     }
   } while (p != pend);
 #endif
-  if (p == pend) {
+  if (p == pend
+#ifndef FASTFLOAT_ISNOT_CHECKED_BOUNDS
+      // External parser already check that this is num and it's exist
+      || !is_integer(*p)
+#endif
+  ) {
     auto const has_leading_zeros = p != start_num;
     if fastfloat_likely (has_leading_zeros) {
       value = 0;
