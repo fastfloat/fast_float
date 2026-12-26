@@ -1119,8 +1119,8 @@ parse_int_string(UC const *p, UC const *pend, T &value,
   if (p == pend
 #if !defined(FASTFLOAT_ISNOT_CHECKED_BOUNDS) ||                                \
     !defined(FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN)
-          // External parser already check that this is num and it's exist
-          || !is_integer(*p, options.base);
+      // External parser already check that this is num and it's exist
+      || !is_integer(*p, options.base)
 #endif
   ) {
     auto const has_leading_zeros = p != start_num;
