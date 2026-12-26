@@ -1254,9 +1254,9 @@ parse_int_string(UC const *p, UC const *pend, T &value,
 
   // Check mantissa overflow
   if FASTFLOAT_CONSTEXPR17 (!std::is_same<T, am_mant_t>::value) {
-    if fastfloat_unlikely (i > am_mant_t(std::numeric_limits<T>::max())
+    if (i > am_mant_t(std::numeric_limits<T>::max())
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                   + negative
+                + negative
 #endif
     ) {
       // It's defenetely an overflow, return error
