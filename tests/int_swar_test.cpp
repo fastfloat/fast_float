@@ -96,14 +96,14 @@ static std::string to_base(uint64_t v, int base) {
 
 static void check_limits() {
   uint64_t const limits[] = {0,
-                             uint64_t((std::numeric_limits<int8_t>::max)()),
-                             uint64_t((std::numeric_limits<uint8_t>::max)()),
-                             uint64_t((std::numeric_limits<int16_t>::max)()),
-                             uint64_t((std::numeric_limits<uint16_t>::max)()),
-                             uint64_t((std::numeric_limits<int32_t>::max)()),
-                             uint64_t((std::numeric_limits<uint32_t>::max)()),
-                             uint64_t((std::numeric_limits<int64_t>::max)()),
-                             (std::numeric_limits<uint64_t>::max)()};
+                             uint64_t(std::numeric_limits<int8_t>::max()),
+                             uint64_t(std::numeric_limits<uint8_t>::max()),
+                             uint64_t(std::numeric_limits<int16_t>::max()),
+                             uint64_t(std::numeric_limits<uint16_t>::max()),
+                             uint64_t(std::numeric_limits<int32_t>::max()),
+                             uint64_t(std::numeric_limits<uint32_t>::max()),
+                             uint64_t(std::numeric_limits<int64_t>::max()),
+                             std::numeric_limits<uint64_t>::max()};
   char const *const signs[] = {"", "-"};
   char const *const suffixes[] = {"", ",", ",12345678901234567890"};
   for (int base = 2; base <= 36; base++) {

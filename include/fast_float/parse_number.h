@@ -314,7 +314,7 @@ clinger_fast_path_impl(am_mant_t const mantissa, am_pow_t const exponent,
           // Only std::float16_t can overflow here (e.g., "656e2"); let the
           // slow path report result_out_of_range.
           if (binary_format<T>::fast_path_can_overflow() &&
-              (value > (std::numeric_limits<T>::max)() ||
+              (value > std::numeric_limits<T>::max() ||
                value < std::numeric_limits<T>::lowest())) {
             return false;
           }
