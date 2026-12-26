@@ -1158,6 +1158,19 @@ parse_int_string(UC const *p, UC const *pend, T &value,
         auto const tz = countr_zero(magic); // 7, 15, 23, 31, or 32
         auto nd = static_cast<am_digits>(tz >> 3);
         nd = nd < length ? nd : length;
+        if (nd == 0) {
+          if (p != start_num) {
+            // All checks passed, return the value
+            value = 0;
+            answer.ec = std::errc();
+            answer.ptr = p;
+          } else {
+            // Input ended, no digits found, return error
+            answer.ec = std::errc::invalid_argument;
+            answer.ptr = first;
+          }
+          return answer;
+        }
         if (nd > 3) {
           const UC *q = p + nd;
           am_digits rem = length - nd;
