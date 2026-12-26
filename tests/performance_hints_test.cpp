@@ -160,7 +160,7 @@ fastfloat_inline bool check_all(std::string_view const &s) {
 // With assume_round_to_nearest, the results must still be those of strtod in
 // the default rounding mode.
 fastfloat_inline bool check_nearest_double(std::string_view s) {
-  auto const expected = std::strtod(s.data(), s.data() + s.size());
+  auto const expected = std::strtod(s.data(), nullptr);
   double result FASTFLOAT_INDETERMINATE;
   auto const answer =
       fast_float::from_chars<nearest>(s.data(), s.data() + s.size(), result);
@@ -173,7 +173,7 @@ fastfloat_inline bool check_nearest_double(std::string_view s) {
 }
 
 fastfloat_inline bool check_nearest_float(std::string_view s) {
-  auto const expected = std::strtof(s.data(), s.data() + s.size());
+  auto const expected = std::strtof(s.data(), nullptr);
   float result FASTFLOAT_INDETERMINATE;
   auto const answer =
       fast_float::from_chars<nearest>(s.data(), s.data() + s.size(), result);
