@@ -3,7 +3,6 @@
 // do not disturb the other overloads.
 #include "fast_float/fast_float.h"
 
-#include <array>
 #include <cfloat>
 #include <cstdint>
 #include <cstdio>
@@ -90,7 +89,7 @@ fastfloat_inline bool same_result(std::basic_string_view<UC> const &s,
   // stops after the integer part. Also characters that the usual parser reads
   // as something else before it looks for a decimal point: a sign, and white
   // space with skip_white_space ("-5" is -5 even with '-' as decimal point).
-  for (UC const decimal_point :
+  for (auto const &decimal_point :
        {UC(','), UC('0'), UC('5'), UC('-'), UC('+'), UC(' '), UC('\t')}) {
     fast_float::parse_options_t<UC> const options(fmt, decimal_point);
     expected = T(-12345);
@@ -370,7 +369,7 @@ template <typename T> fastfloat_inline bool check_all_decimal_points() {
          {std::string("5"), std::string("-5"), std::string("+5"),
           std::string(" 5"), point, point + "5", "5" + point, "1" + point + "5",
           "-" + point + "5", "-1" + point + "5"}) {
-      for (chars_format const fmt : formats) {
+      for (auto const &fmt : formats) {
         fast_float::parse_options_t<char> const options(fmt, c);
         T expected = T(-12345);
         T actual = T(-12345);
@@ -378,7 +377,8 @@ template <typename T> fastfloat_inline bool check_all_decimal_points() {
             s.data(), s.data() + s.size(), expected, options);
         auto const r2 = fast_float::from_chars_advanced<short_numbers>(
             s.data(), s.data() + s.size(), actual, options);
-        if (!same(s, r1, expected, r2, actual, "all decimal points", fmt)) {
+        if (!same(std::string_view(s), r1, expected, r2, actual,
+                  "all decimal points", fmt)) {
           std::cerr << "decimal point: " << i << "\n";
           return false;
         }
@@ -404,7 +404,7 @@ int main() {
       !check_integer_times_pow10<all>()) {
     return EXIT_FAILURE;
   }
-  std::array<std::string_view> const cases = {
+  std::string_view const cases[] = {
       "-", "+", "-.", "+.", "-.5", "+.5", "-5", "+5", "--5", "-+5", "+-5",
       "-e5", "-5e", "-5e-3", "-0", "+0", "-0.0", "-1e400", "-1e-400", "-inf",
       "+inf", "-nan", "-infinity", "- 1", " -1", "  +1", "-,5", "-1,5", "-x",
