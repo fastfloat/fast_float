@@ -271,7 +271,7 @@ fastfloat_inline __m128i parse_4x4_digits(__m128i data) noexcept {
   const __m128i mul_1_10 =
       _mm_setr_epi8(10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1);
   const __m128i t1 = _mm_maddubs_epi16(t0, mul_1_10);
-#else // TODO
+#else // TODO fix me
 
   // 1. convert from ASCII '0' .. '9' to numbers 0 .. 9
 
@@ -711,8 +711,8 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
       ((x - 0x30 * ones) & ~(x - 0x3a * ones) & ascii) & in_range;
   auto const z = w ^ (uint64_t(uint8_t(decimal_point)) * ones);
   auto const dot = ~(((z & ~high) + ~high) | z) & high & in_range;
-  auto const first = uint8_t(w);
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+  auto const first = uint8_t(w);
   auto const has_sign =
       (first == uint8_t('-')) | (allow_plus & (first == uint8_t('+')));
 #endif
