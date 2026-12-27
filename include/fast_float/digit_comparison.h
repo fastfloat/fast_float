@@ -229,10 +229,10 @@ parse_16_digits(char const *&p, limb &value, am_digits &counter,
 }
 #endif
 
+// dummy for compile
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-parse_16_digits(UC const *&, limb &, am_digits &,
-                am_digits &) noexcept { /* dummy for compile */ }
+parse_16_digits(UC const *&, limb &, am_digits &, am_digits &) noexcept {}
 
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
@@ -245,9 +245,9 @@ parse_8_digits(UC const *&p, limb &value, am_digits &counter,
 }
 
 template <typename UC>
-fastfloat_inline constexpr void parse_4_digits(UC const *&p, limb &value,
-                                               am_digits &counter,
-                                               am_digits &count) noexcept {
+fastfloat_inline FASTFLOAT_CONSTEXPR20 void
+parse_4_digits(UC const *&p, limb &value, am_digits &counter,
+               am_digits &count) noexcept {
   value = value * 10000 + parse_4_digits(read_to_uint<uint32_t>(p));
   p += 4;
   counter += 4;
