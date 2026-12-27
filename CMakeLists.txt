@@ -1,7 +1,7 @@
 # Old legacy supported
 cmake_minimum_required(VERSION 3.31 FATAL_ERROR)
 
-project(fast_float VERSION 9.0.2 LANGUAGES CXX)
+project(fast_float VERSION 9.1.0 LANGUAGES CXX)
 set(FASTFLOAT_CXX_STANDARD 14 CACHE STRING "the C++ standard to use for fastfloat")
 set(CMAKE_CXX_STANDARD ${FASTFLOAT_CXX_STANDARD})
 option(FASTFLOAT_TEST "Enable tests" OFF)
