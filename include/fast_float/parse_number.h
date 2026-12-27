@@ -1192,9 +1192,8 @@ is_negative_integer(Int value) noexcept {
 }
 
 template <typename Int>
-FASTFLOAT_CONSTEVAL
-    typename std::enable_if<!std::is_signed<Int>::value, bool>::type
-    is_negative_integer(Int) noexcept {
+constexpr typename std::enable_if<!std::is_signed<Int>::value, bool>::type
+is_negative_integer(Int) noexcept {
   return false;
 }
 } // namespace detail
