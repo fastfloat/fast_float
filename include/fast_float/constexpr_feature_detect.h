@@ -44,7 +44,7 @@
 // #define FASTFLOAT_CONSTEXPR14
 // #endif
 
-// C++14 variable templates
+// C++14 variable templates are always enabled HedgehogInTheCPP
 // #if defined(__cpp_variable_templates) && __cpp_variable_templates >= 201304L
 // #define FASTFLOAT_HAS_VARIABLE_TEMPLATES 1
 // #elif FASTFLOAT_CPLUSPLUS >= 201402L

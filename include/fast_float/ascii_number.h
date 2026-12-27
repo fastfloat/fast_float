@@ -19,7 +19,8 @@
 namespace fast_float {
 
 template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEVAL bool has_simd_opt() noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEVAL bool
+has_simd_opt() noexcept {
 #if FASTFLOAT_USE_SIMD
   return std::is_same<UC, char16_t>::value;
 #else
@@ -30,7 +31,7 @@ fastfloat_inline FASTFLOAT_CONSTEVAL bool has_simd_opt() noexcept {
 // Next function can be micro-optimized, but compilers are entirely
 // able to optimize it well.
 template <typename UC>
-fastfloat_inline constexpr bool is_integer(UC c) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr bool is_integer(UC c) noexcept {
   // UC can be signed (wchar_t is a signed int on Linux and macOS), and the
   // subtraction is then promoted to int and overflows for code units near the
   // bottom of the range. Subtracting in the unsigned type wraps instead, which
@@ -58,7 +59,7 @@ fastfloat_inline constexpr uint32_t byteswap(uint32_t val) noexcept {
 
 // Read UCs into an unsigned integer. Truncates UC if not char.
 template <typename T, typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 T
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 T
 read_to_uint(UC const *chars) noexcept {
   if (is_constant_evaluated() || !std::is_same<UC, char>::value) {
     T val = 0;
@@ -81,7 +82,8 @@ read_to_uint(UC const *chars) noexcept {
 
 // Load 16 bytes unaligned to SIMD register.
 template <typename B>
-fastfloat_inline auto load_16_bytes(const B *bytes) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline auto
+load_16_bytes(const B *bytes) noexcept {
   FASTFLOAT_SIMD_DISABLE_WARNINGS
   // 16 bytes with unaligned SIMD instruction -> all fine.
   return
@@ -97,6 +99,7 @@ fastfloat_inline auto load_16_bytes(const B *bytes) noexcept {
 
 #if FASTFLOAT_X86_SIMD
 
+FASTFLOAT_NODISCARD
 fastfloat_inline uint64_t read(__m128i const data) noexcept {
 #if FASTFLOAT_64BIT
   return static_cast<uint64_t>(_mm_cvtsi128_si64(data));
@@ -108,23 +111,27 @@ fastfloat_inline uint64_t read(__m128i const data) noexcept {
 #endif
 }
 
-fastfloat_inline uint64_t simd_read8(__m128i const data) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline uint64_t
+simd_read8(__m128i const data) noexcept {
   // _mm_packus_epi16 is SSE2, converts 8×u16 → 8×u8
   return read(_mm_packus_epi16(data, data));
 }
 
-fastfloat_inline uint64_t simd_read8(char16_t const *chars) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline uint64_t
+simd_read8(char16_t const *chars) noexcept {
   return simd_read8(load_16_bytes(chars));
 }
 
 #elif FASTFLOAT_ARM_NEON
 
+FASTFLOAT_NODISCARD
 fastfloat_inline uint64_t simd_read8(uint16x8_t const &data) noexcept {
   uint8x8_t utf8_packed = vmovn_u16(data);
   return vget_lane_u64(vreinterpret_u64_u8(utf8_packed), 0);
 }
 
-fastfloat_inline uint64_t simd_read8(char16_t const *chars) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline uint64_t
+simd_read8(char16_t const *chars) noexcept {
   return simd_read8(load_16_bytes(chars));
 }
 
@@ -139,7 +146,7 @@ uint64_t simd_read8(UC const *) {
 // credit  @aqrit
 // Same as parse_8_digits(uint64_t), but each byte already holds the value of
 // its digit (0..9) instead of its ASCII code. Zero bytes act as leading zeros.
-fastfloat_inline constexpr uint32_t
+FASTFLOAT_NODISCARD fastfloat_inline constexpr uint32_t
 parse_8_digit_values(uint64_t val) noexcept {
   uint64_t const mask = 0x000000FF000000FF;
   uint64_t const mul1 = 0x000F424000000064; // 100 + (1000000ULL << 32)
@@ -149,14 +156,15 @@ parse_8_digit_values(uint64_t val) noexcept {
   return static_cast<uint32_t>(val);
 }
 
-fastfloat_inline constexpr uint32_t parse_8_digits(uint64_t val) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr uint32_t
+parse_8_digits(uint64_t val) noexcept {
   val -= 0x3030303030303030;
   return parse_8_digit_values(val);
 }
 
 // Call this if chars are definitely 8 digits.
 template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 uint32_t
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 uint32_t
 parse_8_digits(UC const *chars) noexcept {
   if (is_constant_evaluated() || !has_simd_opt<UC>()) {
     return parse_8_digits(read_to_uint<uint64_t>(chars)); // truncation okay
@@ -165,16 +173,19 @@ parse_8_digits(UC const *chars) noexcept {
 }
 
 // credit @aqrit
-fastfloat_inline constexpr bool is_made_of_8_digits(uint64_t val) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr bool
+is_made_of_8_digits(uint64_t val) noexcept {
   return !((((val + 0x4646464646464646) | (val - 0x3030303030303030)) &
             0x8080808080808080));
 }
 
-fastfloat_inline constexpr bool is_made_of_4_digits(uint32_t val) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr bool
+is_made_of_4_digits(uint32_t val) noexcept {
   return !((((val + 0x46464646) | (val - 0x30303030)) & 0x80808080));
 }
 
-fastfloat_inline constexpr uint32_t parse_4_digits(uint32_t val) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr uint32_t
+parse_4_digits(uint32_t val) noexcept {
   val -= 0x30303030;
   val = (val * 10) + (val >> 8);
   return (((val & 0x00FF00FF) * 0x00640001) >> 16) & 0xFFFF;
@@ -194,8 +205,8 @@ fastfloat_inline constexpr uint32_t parse_4_digits(uint32_t val) noexcept {
 // PMULUDQ calculates both unsigned 32x32 -> 64-bit products.
 // The high-half product contributes only its lower 32 bits,
 // because it is shifted left by 32 in the final 64-bit result.
-fastfloat_inline __m128i simd_mul_add(__m128i value, uint32_t multiplier,
-                                      __m128i add) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline __m128i simd_mul_add( __m128i const value, uint32_t const multiplier,
+                                      __m128i const add) noexcept {
   // Duplicate the low and high 32-bit halves into even-numbered lanes.
   const __m128i halves = _mm_shuffle_epi32(value, _MM_SHUFFLE(1, 1, 0, 0));
 
@@ -217,7 +228,7 @@ fastfloat_inline __m128i simd_mul_add(__m128i value, uint32_t multiplier,
 }
 
 // Calculate (value * 10^8 + add) modulo 2^64.
-fastfloat_inline __m128i simd_mul_add_1e8(__m128i value, __m128i add) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline __m128i simd_mul_add_1e8( __m128i const value,  __m128i const add) noexcept {
   return simd_mul_add(value, 100000000U, add);
 }
 
@@ -226,8 +237,8 @@ fastfloat_inline __m128i simd_mul_add_1e8(__m128i value, __m128i add) noexcept {
 // 10^16 = 10^8 * 10^8.
 // Two exact modulo-2^64 multiplications avoid a separate
 // implementation for the 54-bit multiplier.
-fastfloat_inline __m128i simd_mul_add_1e16(__m128i value,
-                                           __m128i add) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline __m128i simd_mul_add_1e16(__m128i const value,
+                                         __m128i const add) noexcept {
   const __m128i intermediate =
       simd_mul_add(value, 100000000U, _mm_setzero_si128());
 
@@ -238,7 +249,8 @@ fastfloat_inline __m128i simd_mul_add_1e16(__m128i value,
 
 #if FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
 // credit @hedgehoginthecpp
-fastfloat_inline __m128i parse_4x4_digits(__m128i data) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline __m128i
+parse_4x4_digits(__m128i const data) noexcept {
 #if FASTFLOAT_X86_SIMD >= 31
   // 1. convert from ASCII '0' .. '9' to numbers 0 .. 9
   const __m128i ascii0 = _mm_set1_epi8('0');
@@ -272,7 +284,8 @@ fastfloat_inline __m128i parse_4x4_digits(__m128i data) noexcept {
 }
 
 // credit @hedgehoginthecpp
-fastfloat_inline __m128i convert_4x4_to_16_digits(__m128i data) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline __m128i
+convert_4x4_to_16_digits(__m128i const data) noexcept {
   // 4. convert to 16-digit number
 
   // Four 32-bit values (0..9999) -> four 16-bit values.
@@ -304,7 +317,8 @@ fastfloat_inline __m128i convert_4x4_to_16_digits(__m128i data) noexcept {
 }
 
 // credit @hedgehoginthecpp
-fastfloat_inline uint64_t parse_16_digits(__m128i data) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline uint64_t
+parse_16_digits(__m128i const data) noexcept {
   const __m128i digits = convert_4x4_to_16_digits(parse_4x4_digits(data));
 #if FASTFLOAT_X86_SIMD >= 41
   // SSE4.1: extract the two 32-bit values directly.
@@ -343,8 +357,8 @@ fastfloat_inline void parse_16_digits_and_update(char const *p,
 #if FASTFLOAT_X86_SIMD >= 42
 // credit @hedgehoginthecpp
 // Call this if chars might not be 16 digits.
-fastfloat_inline bool parse_if_16_digits(char const *chars,
-                                         am_mant_t &value) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline bool
+parse_if_16_digits(char const *chars, am_mant_t &value) noexcept {
   const __m128i data = load_16_bytes(chars);
 
   // PCMPxSTRI range comparison: first operand: ['0','9'], second operand: 16
@@ -395,7 +409,7 @@ parse_digits_until_19(char const *&p, char const *pend,
     p += 4;
   }
   // If mantissa < 10^19, we should parse digits one by one.
-  while (p != pend && mantissa < minimal_nineteen_digit_integer) {
+  while (p != pend && mantissa < min_19_digit_uint) {
     mantissa = mantissa * 10 + static_cast<uint8_t>(*p - '0');
     ++p;
   }
@@ -408,15 +422,15 @@ parse_digits_until_19(UC const *&p, UC const *pend,
                       am_mant_t &mantissa) noexcept {
   do {
     mantissa = mantissa * 10 + static_cast<uint8_t>(*p - UC('0'));
-  } while (++p != pend && mantissa < minimal_nineteen_digit_integer);
+  } while (++p != pend && mantissa < min_19_digit_uint);
 }
 
 #if FASTFLOAT_USE_SIMD
 // Call this if chars might not be 8 digits.
 // Using this style (instead of is_made_of_8_digits() then
 // parse_8_digits()) ensures we don't load SIMD registers twice.
-fastfloat_inline bool simd_parse_if_8_digits(char16_t const *chars,
-                                             uint64_t &i) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline bool
+simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
   auto const data = load_16_bytes(chars);
 #if FASTFLOAT_X86_SIMD
   // Branchless "are all digits?" trick from Lemire:
@@ -451,8 +465,8 @@ constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
 
-fastfloat_inline uint64_t read_up_to_8(char const *p,
-                                       am_digits const n) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline uint64_t
+read_up_to_8(char const *p, am_digits const n) noexcept {
   if (n >= 4) {
     return uint64_t(read_to_uint<uint32_t>(p)) |
            (uint64_t(read_to_uint<uint32_t>(p + n - 4)) << (8 * (n - 4)));
@@ -462,9 +476,9 @@ fastfloat_inline uint64_t read_up_to_8(char const *p,
          (uint64_t(uint8_t(p[n - 1])) << (8 * (n - 1)));
 }
 
-fastfloat_inline char const *parse_decimal_digits(char const *p,
-                                                  char const *const pend,
-                                                  am_mant_t &i) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline char const *
+parse_decimal_digits(char const *p, char const *const pend,
+                     am_mant_t &i) noexcept {
   if (p == pend) {
     return p;
   }
@@ -601,9 +615,10 @@ using parsed_number_string = parsed_number_string_t<char>;
 
 // Helper for error creating
 template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC> &
-report_parse_error(parsed_number_string_t<UC> &answer, UC const *p,
-                   parse_error const error) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC> &
+    report_parse_error(parsed_number_string_t<UC> &answer, UC const *p,
+                       parse_error const error) noexcept {
   answer.invalid = true;
   answer.lastmatch = p;
   answer.error = error;
@@ -618,18 +633,18 @@ report_parse_error(parsed_number_string_t<UC> &answer, UC const *p,
 // least one digit; otherwise we return false and the caller falls back to the
 // general parser (which handles exponents, errors, infinity, etc.).
 template <typename UC>
-fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
-                                         UC const decimal_point,
+FASTFLOAT_NODISCARD fastfloat_inline bool
+parse_short_number(UC const *p, UC const *pend, UC const decimal_point,
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                         bool const allow_plus,
+                   bool const allow_plus,
 #endif
 
-                                         am_mant_t &mantissa, am_pow_t &exponent
+                   am_mant_t &mantissa, am_pow_t &exponent
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                                         ,
-                                         bool &negative
+                   ,
+                   bool &negative
 #endif
-                                         ) noexcept {
+                   ) noexcept {
   if FASTFLOAT_CONSTEXPR17 (!std::is_same<UC, char>::value) {
     return false;
   }
@@ -706,10 +721,11 @@ fastfloat_inline bool parse_short_number(UC const *p, UC const *pend,
 // ordinary if, GCC turns the skip back into a branch on the sign.
 template <bool json_fmt, bool javascript_fmt, typename UC,
           bool branchless_sign = false>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC>
-parse_number_string_impl(UC const *p, UC const *pend,
-                         parse_options_t<UC> const options,
-                         bool const store_spans) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC>
+    parse_number_string_impl(UC const *p, UC const *pend,
+                             parse_options_t<UC> const options,
+                             bool const store_spans) noexcept {
   parsed_number_string_t<UC> answer{};
   FASTFLOAT_ASSUME(p < pend); // so dereference without checks
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
@@ -951,16 +967,16 @@ parse_number_string_impl(UC const *p, UC const *pend,
         // We don't need to call if is_integer, since we use the
         // pre-tokenized spans from above.
         answer.mantissa = 0;
-        p = answer.integer.ptr;
-        parse_digits_until_19(p, p + answer.integer.len(), answer.mantissa);
-        if (answer.mantissa >= minimal_nineteen_digit_integer) {
+        p = answer.integer.data();
+        parse_digits_until_19(p, answer.integer.end(), answer.mantissa);
+        if (answer.mantissa >= min_19_digit_uint) {
           // We have a big integers, so skip the fraction part completely.
           answer.exponent = am_pow_t(end_of_integer_part - p) + exp_number;
-        } else if (answer.fraction.len()) {
+        } else if (!answer.fraction.empty()) {
           // We have a value with a significant fractional component.
-          p = answer.fraction.ptr;
-          parse_digits_until_19(p, p + answer.fraction.len(), answer.mantissa);
-          answer.exponent = am_pow_t(answer.fraction.ptr - p) + exp_number;
+          p = answer.fraction.data();
+          parse_digits_until_19(p, answer.fraction.end(), answer.mantissa);
+          answer.exponent = am_pow_t(answer.fraction.data() - p) + exp_number;
         }
         // We have now corrected both exponent and mantissa, to a truncated
         // value
@@ -977,10 +993,11 @@ parse_number_string_impl(UC const *p, UC const *pend,
 // force-inlined, so an inlined javascript body would enlarge the frame of every
 // caller that never asks for it. Out of line, it costs those callers nothing.
 template <typename UC>
-fastfloat_noinline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC>
-parse_number_string_javascript(UC const *p, UC const *pend,
-                               parse_options_t<UC> const options,
-                               bool const store_spans) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_noinline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC>
+    parse_number_string_javascript(UC const *p, UC const *pend,
+                                   parse_options_t<UC> const options,
+                                   bool const store_spans) noexcept {
   return parse_number_string_impl<false, true, UC>(p, pend, options,
                                                    store_spans);
 }
@@ -991,10 +1008,11 @@ parse_number_string_javascript(UC const *p, UC const *pend,
 // from_chars_float_advanced) should call parse_number_string_impl directly so
 // that not even this test reaches their hot path.
 template <bool basic_json_fmt, typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC>
-parse_number_string(UC const *p, UC const *pend,
-                    parse_options_t<UC> const options,
-                    bool const store_spans = true) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 parsed_number_string_t<UC>
+    parse_number_string(UC const *p, UC const *pend,
+                        parse_options_t<UC> const options,
+                        bool const store_spans = true) noexcept {
   // JSON and JavaScript are mutually exclusive, so only the non-JSON
   // instantiation has to look at the flag.
   if (!basic_json_fmt) {
@@ -1009,9 +1027,10 @@ parse_number_string(UC const *p, UC const *pend,
 #endif
 
 template <typename T, typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-parse_int_string(UC const *p, UC const *pend, T &value,
-                 parse_options_t<UC> const options) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    parse_int_string(UC const *p, UC const *pend, T &value,
+                     parse_options_t<UC> const options) noexcept {
   FASTFLOAT_ASSUME(p < pend); // so dereference without checks
   from_chars_result_t<UC> answer FASTFLOAT_INDETERMINATE;
   auto const *const first = p;

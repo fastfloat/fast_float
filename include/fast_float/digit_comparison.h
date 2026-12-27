@@ -37,7 +37,7 @@ constexpr static uint64_t powers_of_ten_uint64[] = {1UL,
 // this algorithm is not even close to optimized, but it has no practical
 // effect on performance: in order to have a faster algorithm, we'd need
 // to slow down performance for faster algorithms, and this is still fast.
-fastfloat_inline constexpr am_pow_t
+FASTFLOAT_NODISCARD fastfloat_inline constexpr am_pow_t
 scientific_exponent(am_mant_t mantissa, am_pow_t exponent) noexcept {
   while (mantissa >= 10000) {
     mantissa /= 10000;
@@ -56,7 +56,7 @@ scientific_exponent(am_mant_t mantissa, am_pow_t exponent) noexcept {
 
 // this converts a native floating-point number to an extended-precision float.
 template <typename T>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
 to_extended(T const value) noexcept {
   using equiv_uint = equiv_uint_t<T>;
   constexpr equiv_uint exponent_mask = binary_format<T>::exponent_mask();
@@ -88,7 +88,7 @@ to_extended(T const value) noexcept {
 // we are given a native float that represents b, so we need to adjust it
 // halfway between b and b+u.
 template <typename T>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
 to_extended_halfway(T const value) noexcept {
   adjusted_mantissa am = to_extended(value);
   am.mantissa <<= 1;
@@ -190,7 +190,7 @@ skip_zeros(UC const *&first, UC const *last) noexcept {
 // determine if any non-zero digits were truncated.
 // all characters must be valid digits.
 template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
 is_truncated(UC const *first, UC const *last) noexcept {
   // do 8-bit optimizations, can just compare to 8 literal 0s.
   if (!is_constant_evaluated()) {
@@ -213,9 +213,9 @@ is_truncated(UC const *first, UC const *last) noexcept {
 }
 
 template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
 is_truncated(span<UC const> s) noexcept {
-  return is_truncated(s.ptr, s.ptr + s.len());
+  return is_truncated(s.data(), s.end());
 }
 
 #if FASTFLOAT_64BIT_LIMB && FASTFLOAT_X86_SIMD >= 31 // TODO: fix me
@@ -266,8 +266,8 @@ fastfloat_inline constexpr void parse_1_digit(UC const *&p, limb &value,
 
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void add_native(bigint &big, limb power,
                                                        limb value) noexcept {
-  big.mul(power);
-  big.add(value);
+  FASTFLOAT_ASSUME(big.mul(power));
+  FASTFLOAT_ASSUME(big.add(value));
 }
 
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
@@ -280,7 +280,7 @@ round_up_bigint(bigint &big, am_digits &count) noexcept {
 
 // parse the significant digits into a big integer
 template <typename T, typename UC>
-inline FASTFLOAT_CONSTEXPR20 am_digits
+FASTFLOAT_NODISCARD inline FASTFLOAT_CONSTEXPR20 am_digits
 parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
   // try to minimize the number of big integer and scalar multiplication.
   // therefore, try to parse 8 digits at a time, and multiply by the largest
@@ -296,8 +296,8 @@ parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
 #endif
 
   // process all integer digits.
-  UC const *p = num.integer.ptr;
-  UC const *pend = p + num.integer.len();
+  auto const *p = num.integer.data();
+  auto const *pend = num.integer.end();
   skip_zeros(p, pend);
   // process all digits, in increments of step per loop
   while (p != pend) {
@@ -326,7 +326,7 @@ parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
                  value);
       bool truncated = is_truncated(p, pend);
       // A nonzero integer suffix already determines the rounding direction.
-      if (!truncated && num.fraction.ptr != nullptr) {
+      if (!truncated && !num.fraction.empty()) {
         truncated = is_truncated(num.fraction);
       }
       if (truncated) {
@@ -342,9 +342,9 @@ parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
   }
 
   // add our fraction digits, if they're available.
-  if (num.fraction.ptr != nullptr) {
-    p = num.fraction.ptr;
-    pend = p + num.fraction.len();
+  if (!num.fraction.empty()) {
+    p = num.fraction.data();
+    pend = num.fraction.end();
     if (digits == 0) {
       skip_zeros(p, pend);
     }
@@ -387,8 +387,9 @@ parse_mantissa(bigint &result, const parsed_number_string_t<UC> &num) noexcept {
 }
 
 template <typename T>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa positive_digit_comp(
-    bigint &bigmant, adjusted_mantissa am, am_pow_t const exponent) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
+positive_digit_comp(bigint &bigmant, adjusted_mantissa am,
+                    am_pow_t const exponent) noexcept {
   FASTFLOAT_ASSUME(bigmant.pow10(exponent));
   bool truncated;
   am.mantissa = bigmant.hi64(truncated);
@@ -415,7 +416,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa positive_digit_comp(
 // we then need to scale by `2^(f- e)`, and then the two significant digits
 // are of the same magnitude.
 template <typename T>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
 negative_digit_comp(bigint &real_digits, adjusted_mantissa am,
                     am_pow_t const real_exp) noexcept {
   // get the value of `b`, rounded down, and get a bigint representation of b+h
@@ -479,8 +480,9 @@ negative_digit_comp(bigint &real_digits, adjusted_mantissa am,
 // exponent as the actual digits. we then compare the big integer
 // representations of both, and use that to direct rounding.
 template <typename T, typename UC>
-fastfloat_noinline FASTFLOAT_CONSTEXPR20 adjusted_mantissa digit_comp(
-    parsed_number_string_t<UC> const &num, adjusted_mantissa am) noexcept {
+FASTFLOAT_NODISCARD fastfloat_noinline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
+digit_comp(parsed_number_string_t<UC> const &num,
+           adjusted_mantissa am) noexcept {
   // remove the invalid exponent bias
   am.power2 -= invalid_am_bias;
   am_pow_t const sci_exp = scientific_exponent(num.mantissa, num.exponent);

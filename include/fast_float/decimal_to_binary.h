@@ -18,7 +18,7 @@ namespace fast_float {
 // bits.
 //
 template <am_bits_t bit_precision>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 value128
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 value128
 compute_product_approximation(am_pow_t q, am_mant_t w) noexcept {
   am_pow_t const index = 2 * (q - powers::smallest_power_of_five);
   // For small values of q, e.g., q in [0,27], the answer is always exact
@@ -71,7 +71,8 @@ namespace detail {
  * non-negative without changing the result: the bias is a multiple of 2^16
  * and is removed again after the shift.
  */
-constexpr fastfloat_inline am_pow_t power(am_pow_t const q) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr am_pow_t
+power(am_pow_t const q) noexcept {
   return (((152170 + 65536) * q + (2048 * 65536)) >> 16) - 2048 + 63;
 }
 } // namespace detail
@@ -79,7 +80,7 @@ constexpr fastfloat_inline am_pow_t power(am_pow_t const q) noexcept {
 // create an adjusted mantissa, biased by the invalid power2
 // for significant digits already multiplied by 10 ** q.
 template <typename binary>
-fastfloat_inline constexpr adjusted_mantissa
+FASTFLOAT_NODISCARD fastfloat_inline constexpr adjusted_mantissa
 compute_error_scaled(am_pow_t q, am_mant_t w, limb_t lz) noexcept {
   auto const hilz = static_cast<am_bits_t>((w >> 63) ^ 1);
   adjusted_mantissa answer;
@@ -93,7 +94,7 @@ compute_error_scaled(am_pow_t q, am_mant_t w, limb_t lz) noexcept {
 // w * 10 ** q, without rounding the representation up.
 // the power2 in the exponent will be adjusted by invalid_am_bias.
 template <typename binary>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
 compute_error(am_pow_t q, am_mant_t w) noexcept {
   auto const lz = leading_zeroes(w);
   w <<= lz;
@@ -108,7 +109,7 @@ compute_error(am_pow_t q, am_mant_t w) noexcept {
 // cases, we return an adjusted_mantissa with a negative power of 2: the caller
 // should recompute in such cases.
 template <typename binary>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 adjusted_mantissa
 compute_float(am_pow_t q, am_mant_t w) noexcept {
   adjusted_mantissa answer;
   if ((w == 0) || (q < binary::smallest_power_of_ten())) {

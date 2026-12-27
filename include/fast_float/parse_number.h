@@ -21,7 +21,7 @@ namespace detail {
  * strings a null-free and fixed.
  **/
 template <typename T, typename UC>
-fastfloat_noinline from_chars_result_t<UC>
+FASTFLOAT_NODISCARD fastfloat_noinline from_chars_result_t<UC>
     FASTFLOAT_CONSTEXPR20 parse_infnan(UC const *first, UC const *const last,
                                        T &value,
                                        const chars_format fmt) noexcept {
@@ -29,7 +29,7 @@ fastfloat_noinline from_chars_result_t<UC>
   from_chars_result_t<UC> answer;
   answer.ptr = first;
   answer.ec = std::errc(); // be optimistic
-  bool const minusSign = (*first == UC('-'));
+  auto const minusSign = (*first == UC('-'));
   // C++17 20.19.3.(7.1) explicitly forbids '+' sign here
   if (minusSign || ((chars_format_t(fmt & chars_format::allow_leading_plus)) &&
                     (*first == UC('+')))) {
@@ -81,7 +81,7 @@ fastfloat_noinline from_chars_result_t<UC>
  * the user that the rounding mode is always 'nearest' and we skip the check.
  */
 template <bool assume_nearest = false>
-fastfloat_inline bool rounds_to_nearest() noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline bool rounds_to_nearest() noexcept {
   // https://lemire.me/blog/2020/06/26/gcc-not-nearest/
 #if (FLT_EVAL_METHOD != 1) && (FLT_EVAL_METHOD != 0)
   // The arithmetic may be carried out with excess precision (e.g., x87):
@@ -154,24 +154,27 @@ fastfloat_inline bool rounds_to_nearest() noexcept {
 // Hints holds the performance hints (see performance_hints).
 template <typename T, typename UC,
           performance_hints Hints = performance_hints::none>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_float_advanced(UC const *first, UC const *last, T &value,
-                          parse_options_t<UC> const options) noexcept;
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_float_advanced(UC const *first, UC const *last, T &value,
+                              parse_options_t<UC> const options) noexcept;
 
 template <typename T> struct from_chars_caller {
   template <typename UC>
-  fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call(UC const *first, UC const *last, T &value,
-       parse_options_t<UC> const options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call(UC const *first, UC const *last, T &value,
+           parse_options_t<UC> const options) noexcept {
     return from_chars_advanced(first, last, value, options);
   }
 
   // Like call, for floating-point types, with performance hints. As with call,
   // GCC inlines it on its own, folding the format when it is a constant.
   template <performance_hints Hints, typename UC>
-  fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call_hinted(UC const *first, UC const *last, T &value,
-              parse_options_t<UC> const options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call_hinted(UC const *first, UC const *last, T &value,
+                  parse_options_t<UC> const options) noexcept {
     return from_chars_float_advanced<T, UC, Hints>(first, last, value, options);
   }
 };
@@ -179,9 +182,10 @@ template <typename T> struct from_chars_caller {
 #ifdef __STDCPP_FLOAT32_T__
 template <> struct from_chars_caller<std::float32_t> {
   template <typename UC>
-  fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call(UC const *first, UC const *last, std::float32_t &value,
-       parse_options_t<UC> const options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call(UC const *first, UC const *last, std::float32_t &value,
+           parse_options_t<UC> const options) noexcept {
     // if std::float32_t is defined, and we are in C++23 mode; macro set for
     // float32; set value to float due to equivalence between float and
     // float32_t
@@ -189,9 +193,10 @@ template <> struct from_chars_caller<std::float32_t> {
   }
 
   template <performance_hints Hints, typename UC>
-  FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call_hinted(UC const *first, UC const *last, std::float32_t &value,
-              parse_options_t<UC> options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call_hinted(UC const *first, UC const *last, std::float32_t &value,
+                  parse_options_t<UC> options) noexcept {
     auto ret = from_chars_float_advanced<float, UC, Hints>(first, last, value,
                                                            options);
     return ret;
@@ -202,9 +207,10 @@ template <> struct from_chars_caller<std::float32_t> {
 #ifdef __STDCPP_FLOAT64_T__
 template <> struct from_chars_caller<std::float64_t> {
   template <typename UC>
-  fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call(UC const *first, UC const *last, std::float64_t &value,
-       parse_options_t<UC> const options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call(UC const *first, UC const *last, std::float64_t &value,
+           parse_options_t<UC> const options) noexcept {
     // if std::float64_t is defined, and we are in C++23 mode; macro set for
     // float64; set value as double due to equivalence between double and
     // float64_t
@@ -212,9 +218,10 @@ template <> struct from_chars_caller<std::float64_t> {
   }
 
   template <performance_hints Hints, typename UC>
-  FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call_hinted(UC const *first, UC const *last, std::float64_t &value,
-              parse_options_t<UC> options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call_hinted(UC const *first, UC const *last, std::float64_t &value,
+                  parse_options_t<UC> options) noexcept {
     auto ret = from_chars_float_advanced<double, UC, Hints>(first, last, value,
                                                             options);
     return ret;
@@ -227,25 +234,29 @@ template <> struct from_chars_caller<std::float64_t> {
 // whole parser into each caller, where the format is a constant; clang keeps
 // it out of line and would otherwise re-test each format flag per conversion.
 template <typename T, typename UC, chars_format Fmt>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_fixed_format(UC const *first, UC const *last, T &value) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_fixed_format(UC const *first, UC const *last,
+                            T &value) noexcept {
   return from_chars_caller<T>::call(first, last, value,
                                     parse_options_t<UC>(Fmt));
 }
 
 // Same, with performance hints.
 template <typename T, typename UC, chars_format Fmt, performance_hints Hints>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_fixed_format_hinted(UC const *first, UC const *last,
-                               T &value) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_fixed_format_hinted(UC const *first, UC const *last,
+                                   T &value) noexcept {
   return from_chars_caller<T>::template call_hinted<Hints>(
       first, last, value, parse_options_t<UC>(Fmt));
 }
 
 template <typename T, typename UC, typename>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars(UC const *first, UC const *last, T &value,
-           chars_format const fmt /*= chars_format::general*/) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars(UC const *first, UC const *last, T &value,
+               chars_format const fmt /*= chars_format::general*/) noexcept {
   if (fmt == chars_format::general) {
     return from_chars_fixed_format<T, UC, chars_format::general>(first, last,
                                                                  value);
@@ -256,7 +267,7 @@ from_chars(UC const *first, UC const *last, T &value,
 
 // Hints holds the performance hints (see performance_hints).
 template <typename T, performance_hints Hints = performance_hints::none>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
 clinger_fast_path_impl(am_mant_t const mantissa, am_pow_t const exponent,
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                        bool const is_negative,
@@ -283,7 +294,7 @@ clinger_fast_path_impl(am_mant_t const mantissa, am_pow_t const exponent,
     // We could check it first (before the previous branch), but
     // there might be performance advantages at having the check
     // be last.
-    constexpr bool assume_nearest =
+    constexpr auto assume_nearest =
         detail::has_hint(Hints, performance_hints::assume_round_to_nearest);
     if fastfloat_likely (!is_constant_evaluated() &&
                          detail::rounds_to_nearest<assume_nearest>()) {
@@ -376,7 +387,8 @@ namespace detail {
 // single bit test: these characters are all less than 64. A negative code unit
 // becomes a large unsigned value.
 template <typename UC>
-fastfloat_inline constexpr bool is_digit_sign_or_space(UC c) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr bool
+is_digit_sign_or_space(UC c) noexcept {
   // bits 9 to 13 (\t, \n, \v, \f, \r), 32 (space), 43 (+), 45 (-) and
   // 48 to 57 (0 to 9)
   return uint64_t(c) < 64 &&
@@ -385,7 +397,7 @@ fastfloat_inline constexpr bool is_digit_sign_or_space(UC c) noexcept {
 
 // performance_hints::short_numbers. Returns false if the input does not fit.
 template <typename T, typename UC, performance_hints Hints>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
 from_chars_short(UC const *first, UC const *last, T &value,
                  chars_format const fmt, UC const decimal_point,
                  from_chars_result_t<UC> &answer) noexcept {
@@ -468,7 +480,7 @@ from_chars_short(UC const *first, UC const *last, T &value,
 }
 
 template <performance_hints Hints, typename T, typename UC>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 from_chars_hinted(UC const *first, UC const *last, T &value,
                   chars_format const fmt) noexcept {
   if (fmt == chars_format::general) {
@@ -483,9 +495,10 @@ from_chars_hinted(UC const *first, UC const *last, T &value,
 // With performance hints. Only the short path (short_numbers) is inlined in
 // the caller; the rest is the usual parser.
 template <performance_hints Hints, typename T, typename UC, typename>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars(UC const *first, UC const *last, T &value,
-           chars_format const fmt /*= chars_format::general*/) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars(UC const *first, UC const *last, T &value,
+               chars_format const fmt /*= chars_format::general*/) noexcept {
   if FASTFLOAT_CONSTEXPR17 (detail::has_hint(
                                 Hints, performance_hints::short_numbers)) {
     from_chars_result_t<UC> answer FASTFLOAT_INDETERMINATE;
@@ -498,9 +511,10 @@ from_chars(UC const *first, UC const *last, T &value,
 }
 
 template <performance_hints Hints, typename T, typename UC, typename>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_advanced(UC const *first, UC const *last, T &value,
-                    parse_options_t<UC> const options) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_advanced(UC const *first, UC const *last, T &value,
+                        parse_options_t<UC> const options) noexcept {
   if FASTFLOAT_CONSTEXPR17 (detail::has_hint(
                                 Hints, performance_hints::short_numbers)) {
     from_chars_result_t<UC> answer FASTFLOAT_INDETERMINATE;
@@ -520,8 +534,10 @@ from_chars_advanced(UC const *first, UC const *last, T &value,
  * parsing options or other parsing custom function implemented by user.
  */
 template <typename T, typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_advanced(parsed_number_string_t<UC> const &pns, T &value) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_advanced(parsed_number_string_t<UC> const &pns,
+                        T &value) noexcept {
   static_assert(is_supported_float_type<T>::value,
                 "this type of floating-point type isn't supported");
   static_assert(is_supported_char_type<UC>::value,
@@ -574,14 +590,15 @@ from_chars_advanced(parsed_number_string_t<UC> const &pns, T &value) noexcept {
 // and the am.power2<0 digit_comp recompute, so both slow branches collapse to
 // one helper call.
 template <typename T, typename UC>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-parse_number_slow_path(UC const *first, UC const *last, T &value,
-                       parse_options_t<UC> const options
+FASTFLOAT_NODISCARD
+    fastfloat_noinline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    parse_number_slow_path(UC const *first, UC const *last, T &value,
+                           parse_options_t<UC> const options
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-                       ,
-                       bool const bjf
+                           ,
+                           bool const bjf
 #endif
-                       ) noexcept {
+                           ) noexcept {
   parsed_number_string_t<UC> const pns =
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
       bjf ? parse_number_string_impl<true, false, UC>(first, last, options,
@@ -600,9 +617,10 @@ parse_number_slow_path(UC const *first, UC const *last, T &value,
 // parser body nor a call that would force the parsed number string onto the
 // stack. Mirrors the main path, only with the javascript parser.
 template <typename T, typename UC>
-fastfloat_noinline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_float_javascript(UC const *first, UC const *last, T &value,
-                            parse_options_t<UC> options) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_noinline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_float_javascript(UC const *first, UC const *last, T &value,
+                                parse_options_t<UC> options) noexcept {
   if (chars_format_t(options.format & chars_format::skip_white_space)) {
     while ((first != last) && fast_float::is_space(*first)) {
       first++;
@@ -628,7 +646,8 @@ from_chars_float_javascript(UC const *first, UC const *last, T &value,
 
 namespace detail {
 // Value of a hexadecimal digit, or a value of at least 16 if c is not one.
-template <typename UC> fastfloat_inline constexpr uint32_t hex_digit(UC c) {
+template <typename UC>
+FASTFLOAT_NODISCARD fastfloat_inline constexpr uint32_t hex_digit(UC c) {
   if (is_constant_evaluated()) {
     // The lookup table cannot be read in a constant expression. Any code unit
     // (signed or not, of any width) maps to a distinct unsigned value, and
@@ -650,8 +669,8 @@ template <typename UC> fastfloat_inline constexpr uint32_t hex_digit(UC c) {
 // Parses 8 hexadecimal digits given as 8 bytes, the first digit in the least
 // significant byte (see read8_to_u64). Returns false, leaving out untouched,
 // if one of the bytes is not a hexadecimal digit.
-fastfloat_inline constexpr bool parse_8_hex_digits(uint64_t v,
-                                                   uint32_t &out) noexcept {
+FASTFLOAT_NODISCARD fastfloat_inline constexpr bool
+parse_8_hex_digits(uint64_t v, uint32_t &out) noexcept {
   // For a byte x < 0x80, (x + 0x80 - lo) has its high bit set if x >= lo and
   // (x + 0x7f - hi) has its high bit set if x > hi, and no carry leaves the
   // byte. A byte x >= 0x80 never passes either test (both sums have their
@@ -740,8 +759,9 @@ parse_hex_digits(UC const *&p, UC const *last, am_mant_t &mantissa,
 // underflows to zero. Only integer arithmetic is used, so the result does not
 // depend on the rounding mode of the thread.
 template <typename T>
-FASTFLOAT_CONSTEXPR20 bool hex_to_float(bool negative, am_mant_t m, am_pow_t e2,
-                                        bool sticky, T &value) noexcept {
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 bool
+hex_to_float(bool negative, am_mant_t m, am_pow_t e2, bool sticky,
+             T &value) noexcept {
   constexpr am_bits_t mbits = binary_format<T>::mantissa_explicit_bits();
   constexpr am_pow_t bias = -binary_format<T>::minimum_exponent();
   constexpr am_pow_t infinite_power = binary_format<T>::infinite_power();
@@ -815,9 +835,10 @@ FASTFLOAT_CONSTEXPR20 bool hex_to_float(bool negative, am_mant_t m, am_pow_t e2,
 // set but not chars_format::scientific, it is not allowed. The result is
 // correctly rounded (nearest, ties to even) whatever the rounding mode.
 template <typename T, typename UC>
-fastfloat_noinline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_float_hex(UC const *first, UC const *last, T &value,
-                     parse_options_t<UC> const options) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_float_hex(UC const *first, UC const *last, T &value,
+                         parse_options_t<UC> const options) noexcept {
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   if (chars_format_t(options.format & chars_format::skip_white_space)) {
     while ((first != last) && fast_float::is_space(*first)) {
@@ -835,7 +856,7 @@ from_chars_float_hex(UC const *first, UC const *last, T &value,
 #endif
   UC const *p = first;
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-  bool const negative = (*p == UC('-'));
+  auto const negative = (*p == UC('-'));
   if (negative ||
       (chars_format_t(options.format & chars_format::allow_leading_plus) &&
        *p == UC('+'))) {
@@ -848,10 +869,10 @@ from_chars_float_hex(UC const *first, UC const *last, T &value,
   // as we remember whether any of the dropped digits was nonzero.
   am_mant_t mantissa = 0;
   am_pow_t exponent = 0;
-  bool sticky = false;
+  auto sticky = false;
   UC const *const start_digits = p;
   detail::parse_hex_digits<false>(p, last, mantissa, exponent, sticky);
-  bool has_digits = (p != start_digits);
+  auto has_digits = (p != start_digits);
   if ((p != last) && (*p == options.decimal_point)) {
     ++p;
     UC const *const start_fraction = p;
@@ -873,9 +894,9 @@ from_chars_float_hex(UC const *first, UC const *last, T &value,
   auto const fixed = chars_format_t(options.format & chars_format::fixed) != 0;
   if ((scientific || !fixed) && (p != last) &&
       ((*p == UC('p')) || (*p == UC('P')))) {
-    UC const *const location_of_p = p;
+    auto const *const location_of_p = p;
     ++p;
-    bool neg_exp = false;
+    auto neg_exp = false;
     if ((p != last) && (*p == UC('-'))) {
       neg_exp = true;
       ++p;
@@ -904,11 +925,11 @@ from_chars_float_hex(UC const *first, UC const *last, T &value,
   }
   answer.ptr = p;
   if (mantissa == 0) {
-#ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-    value = T(0.);
-#else
-    value = negative ? T(-0.) : T(0.);
+    value =
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+        negative ? T(-0.) :
 #endif
+                 T(0.);
     answer.ec = std::errc();
     return answer;
   }
@@ -923,9 +944,10 @@ from_chars_float_hex(UC const *first, UC const *last, T &value,
 }
 
 template <typename T, typename UC, performance_hints Hints>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_float_advanced(UC const *first, UC const *last, T &value,
-                          parse_options_t<UC> const options) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_float_advanced(UC const *first, UC const *last, T &value,
+                              parse_options_t<UC> const options) noexcept {
   static_assert(is_supported_float_type<T>::value,
                 "this type of floating-point type isn't supported");
   static_assert(is_supported_char_type<UC>::value,
@@ -1058,8 +1080,10 @@ from_chars_float_advanced(UC const *first, UC const *last, T &value,
 }
 
 template <typename T, typename UC, typename>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars(UC const *first, UC const *last, T &value, int const base) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars(UC const *first, UC const *last, T &value,
+               int const base) noexcept {
   static_assert(is_supported_integer_type<T>::value,
                 "only integer types are supported");
   static_assert(is_supported_char_type<UC>::value,
@@ -1080,7 +1104,7 @@ FASTFLOAT_CONSTEXPR20 T integer_times_pow10_slow(uint64_t mantissa,
                                                  bool is_negative
 #endif
                                                  ) noexcept {
-  T value;
+  T value FASTFLOAT_INDETERMINATE;
   adjusted_mantissa am =
       compute_float<binary_format<T>>(decimal_exponent, mantissa);
   to_float(
@@ -1096,11 +1120,11 @@ FASTFLOAT_CONSTEXPR20 T integer_times_pow10_slow(uint64_t mantissa,
 // parser: we force the inlining of Clinger's fast path, which is short, so that
 // the common case does not pay for a function call.
 template <typename T>
-fastfloat_inline FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20
     typename std::enable_if<is_supported_float_type<T>::value, T>::type
     integer_times_pow10(uint64_t const mantissa,
                         int const decimal_exponent) noexcept {
-  T value;
+  T value FASTFLOAT_INDETERMINATE;
   if (clinger_fast_path_impl(mantissa, static_cast<am_pow_t>(decimal_exponent),
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                              false,
@@ -1117,7 +1141,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20
 }
 
 template <typename T>
-fastfloat_inline FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20
     typename std::enable_if<is_supported_float_type<T>::value, T>::type
     integer_times_pow10(int64_t const mantissa,
                         int const decimal_exponent) noexcept {
@@ -1130,7 +1154,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20
   FASTFLOAT_ASSUME(mantissa >= 0);
   const auto m = static_cast<am_mant_t>(mantissa);
 #endif
-  T value;
+  T value FASTFLOAT_INDETERMINATE;
   if (clinger_fast_path_impl(m, static_cast<am_pow_t>(decimal_exponent),
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                              is_negative,
@@ -1147,13 +1171,13 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20
   );
 }
 
-fastfloat_inline FASTFLOAT_CONSTEXPR20 double
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 double
 integer_times_pow10(uint64_t const mantissa,
                     int const decimal_exponent) noexcept {
   return integer_times_pow10<double>(mantissa, decimal_exponent);
 }
 
-fastfloat_inline FASTFLOAT_CONSTEXPR20 double
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 double
 integer_times_pow10(int64_t const mantissa,
                     int const decimal_exponent) noexcept {
   return integer_times_pow10<double>(mantissa, decimal_exponent);
@@ -1163,14 +1187,16 @@ integer_times_pow10(int64_t const mantissa,
 namespace detail {
 // Whether an integer is negative, without comparing an unsigned value to 0.
 template <typename Int>
-constexpr typename std::enable_if<std::is_signed<Int>::value, bool>::type
-is_negative_integer(Int value) noexcept {
+FASTFLOAT_NODISCARD constexpr
+    typename std::enable_if<std::is_signed<Int>::value, bool>::type
+    is_negative_integer(Int value) noexcept {
   return value < 0;
 }
 
 template <typename Int>
-constexpr typename std::enable_if<!std::is_signed<Int>::value, bool>::type
-is_negative_integer(Int) noexcept {
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEVAL
+    typename std::enable_if<!std::is_signed<Int>::value, bool>::type
+    is_negative_integer(Int) noexcept {
   return false;
 }
 } // namespace detail
@@ -1180,7 +1206,7 @@ is_negative_integer(Int) noexcept {
 // bits: integer_times_pow10<T, Hints>(mantissa, exponent) returns a T, and
 // integer_times_pow10<Hints>(mantissa, exponent) returns a double.
 template <typename T, performance_hints Hints, typename Int>
-fastfloat_inline FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20
     typename std::enable_if<is_supported_float_type<T>::value &&
                                 std::is_integral<Int>::value &&
                                 sizeof(Int) <= sizeof(uint64_t),
@@ -1214,7 +1240,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20
 }
 
 template <performance_hints Hints, typename Int>
-fastfloat_inline FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20
     typename std::enable_if<std::is_integral<Int>::value &&
                                 sizeof(Int) <= sizeof(uint64_t),
                             double>::type
@@ -1226,7 +1252,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20
 // the following overloads are here to avoid surprising ambiguity for int,
 // unsigned, etc.
 template <typename T, typename UInt>
-FASTFLOAT_CONSTEXPR20 typename std::enable_if<
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 typename std::enable_if<
     is_supported_float_type<T>::value && std::is_integral<UInt>::value &&
         sizeof(UInt) <= sizeof(uint64_t) && !std::is_signed<UInt>::value,
     T>::type
@@ -1236,7 +1262,7 @@ integer_times_pow10(UInt const mantissa, int const decimal_exponent) noexcept {
 }
 
 template <typename T, typename Int>
-FASTFLOAT_CONSTEXPR20 typename std::enable_if<
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 typename std::enable_if<
     is_supported_float_type<T>::value && std::is_integral<Int>::value &&
         sizeof(Int) <= sizeof(int64_t) && std::is_signed<Int>::value,
     T>::type
@@ -1246,7 +1272,7 @@ integer_times_pow10(Int const mantissa, int const decimal_exponent) noexcept {
 }
 
 template <typename UInt>
-FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20
     typename std::enable_if<std::is_integral<UInt>::value &&
                                 sizeof(UInt) <= sizeof(uint64_t) &&
                                 !std::is_signed<UInt>::value,
@@ -1257,7 +1283,7 @@ FASTFLOAT_CONSTEXPR20
 }
 
 template <typename Int>
-FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20
     typename std::enable_if<std::is_integral<Int>::value &&
                                 sizeof(Int) <= sizeof(int64_t) &&
                                 std::is_signed<Int>::value,
@@ -1268,9 +1294,10 @@ FASTFLOAT_CONSTEXPR20
 }
 
 template <typename T, typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_int_advanced(UC const *first, UC const *last, T &value,
-                        parse_options_t<UC> const options) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_int_advanced(UC const *first, UC const *last, T &value,
+                            parse_options_t<UC> const options) noexcept {
   static_assert(is_supported_integer_type<T>::value,
                 "only integer types are supported");
   static_assert(is_supported_char_type<UC>::value,
@@ -1317,26 +1344,29 @@ template <size_t TypeIx> struct from_chars_advanced_caller {
 
 template <> struct from_chars_advanced_caller<1> {
   template <typename T, typename UC>
-  fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call(UC const *first, UC const *last, T &value,
-       parse_options_t<UC> const options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call(UC const *first, UC const *last, T &value,
+           parse_options_t<UC> const options) noexcept {
     return from_chars_float_advanced(first, last, value, options);
   }
 };
 
 template <> struct from_chars_advanced_caller<2> {
   template <typename T, typename UC>
-  fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
-  call(UC const *first, UC const *last, T &value,
-       parse_options_t<UC> const options) noexcept {
+  FASTFLOAT_NODISCARD
+      fastfloat_inline FASTFLOAT_CONSTEXPR20 static from_chars_result_t<UC>
+      call(UC const *first, UC const *last, T &value,
+           parse_options_t<UC> const options) noexcept {
     return from_chars_int_advanced(first, last, value, options);
   }
 };
 
 template <typename T, typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_advanced(UC const *first, UC const *last, T &value,
-                    parse_options_t<UC> const options) noexcept {
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_advanced(UC const *first, UC const *last, T &value,
+                        parse_options_t<UC> const options) noexcept {
   return from_chars_advanced_caller<
       size_t(is_supported_float_type<T>::value) +
       2 * size_t(is_supported_integer_type<T>::value)>::call(first, last, value,

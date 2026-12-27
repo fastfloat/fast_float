@@ -1,4 +1,5 @@
-## fast_float HE edition number parsing library.
+## fast_float HedgehogInTheFog edition number parsing library.
+
 [![Ubuntu 24.04 clang](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-clang.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-clang.yml)
 [![Ubuntu 24.04](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24.yml)
 [![Ubuntu 24.04 C++20](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-cxx20.yml/badge.svg)](https://github.com/HedgehogInTheCPP/fast_float/actions/workflows/ubuntu24-cxx20.yml)
@@ -9,12 +10,12 @@
 
 ## This is a fork of [fast_float](https://github.com/fastfloat/fast_float) Fully made and supported by HedgehogInTheCPP with some additional options, code refactoring and big cleanup to maximize performance, reduce size and improve mainteinability, please give a star to this repo ^^
 
-### 🚀 Performance and Code Size Improvements
+### 🚀 Performance and Energy Efficiency Improvements
 
 * Optimized parsing logic for use as an **internal lightweight parser** (for example, inside other libraries or in compilers, or other big programs).
 * Reduced binary size by conditionally excluding unneeded parsing features.
-* Improved the `parsed_number_string_t` (40 bytes on 32 bit system and 56 bytes on 64 bit system) layout and many other too.
-* increased `constexpr`/`consteval` propagation to enable compile-time optimizations.
+* Improved the `parsed_number_string_t` layout (40 bytes on 32 bit system and 56 bytes on 64 bit system) and many other internal data structures too.
+* increased `constexpr` / `consteval` propagation to enable compile-time optimizations.
 * Much more `likely` / `unlikely` especially in hot paths.
 * Significantly reduced register and cache pressure.
 * Reduce branching especially in parsing hot paths.
@@ -31,7 +32,7 @@ Introduced new options to minimize overhead when certain parsing features are no
   Restricts parsing to **positive C-style numbers only** — no sign characters, no `INF`, `INFINITY`, or `NaN` and no additional options like skip white spaces or support for Fortran/JSON/JS: significantly reduces code size, branches, cache pressure, improve performance.
 
 * **`performance_hints::assume_round_to_nearest`**
-  Assumes that only the **IEEE 754 “round-to-nearest”** rounding mode is needed: removing crutches and increase performance. (now integrated to the base fast_float)
+  Assumes that only the **IEEE 754 “round-to-nearest”** rounding mode is needed: removing crutches and increase performance (now integrated to the upstream fast_float 💜).
 
 * **`FASTFLOAT_ISNOT_CHECKED_BOUNDS`**
   Disables bounds checking for input ranges that are assumed to be valid.
@@ -52,13 +53,16 @@ Introduced new options to minimize overhead when certain parsing features are no
   Automatically uses reworking SSE parsing algorithms (up to SSE4.2) to improve performance on x86 machines. And hardware level also can be set manually by user (this very useful on MSVC because there is only SSE2 or AVX options available).
 
 * **`FASTFLOAT_USE_SIMD`**
-  Can be set to 0 for completely disable manually optimized SIMD paths and use compiler + linker (LTO) to give the best possible result automatically.
+  Can be set to 0 for completely disable manually optimized SIMD paths. You can compile with O3 + linker (LTO) to give the best possible auto vectorization result.
+  
+* **`FASTFLOAT_NODISCARD`**
+  Improve handling of incorrect of library API usage since C++17. Provides a portable abstraction for the compiler’s `[[nodiscard]]` analogue intrinsic.
 
 ---
 
 ### 🧩 Remove Deprecated Macros
 
-* Removed obsolete macroses **`FASTFLOAT_ALLOWS_LEADING_PLUS`** and **`FASTFLOAT_SKIP_WHITE_SPACE`**, which are now superseded by the stricter limited-mode options above.
+* Removed obsolete macroses **`FASTFLOAT_ALLOWS_LEADING_PLUS`** and **`FASTFLOAT_SKIP_WHITE_SPACE`**, which are now superseded by the stricter limited-mode option: FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN.
 
 ---
 
@@ -69,9 +73,12 @@ Introduced new options to minimize overhead when certain parsing features are no
 * Updated benchmarks and tests to validate new restricted configurations.
 * Fixed minor compiler warnings and addressed **PVS-Studio** static analysis feedback.
 * Properly use FASTFLOAT_SIMD_DISABLE_WARNINGS and FASTFLOAT_SIMD_RESTORE_WARNINGS only for instructions that allow unaligned loads.
-* Many small cleanups, fixes and improvements.
+* Many small cleanups, fixes and improvements in the whole codebase.
 * Added many comments about functionality and realization details.
 * Remove C++11 support and prior C++14 as the minimal supported.
+* Type usage specialization.
+* Copy-past fixing.
+* Other cleanups and fixes.
 
 ---
 
@@ -93,8 +100,8 @@ in all supported formats with macros `FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NA
 and improve performance. You also can use macros `FASTFLOAT_ISNOT_CHECKED_BOUNDS` if your code already checks bounds;
 it's very likely because all parsers need to check the first character by itself before parsing. Additionally, you can use performance hint
  `performance_hints::assume_round_to_nearest` if you only need `FE_TONEAREST` rounding mode in the parsing; this option
-also improves performance a bit and reduces code size. In the high-performance example, I also use the [fmtlib](https://github.com/fmtlib/fmt) and [Zmij](https://github.com/vitaut/zmij)(now it's a part of fmtlib). I also recommend using `string_view` everywhere if it's possible; it's available
-since C++17, and if you want maximum performance, use the latest compiler with the latest C++ with maximum optimization (I use C++23 and some from C++26 and C++29):
+also improves performance a bit and reduces code size. In the high-performance example I also use the [fmtlib](https://github.com/fmtlib/fmt) and [Zmij](https://github.com/vitaut/zmij) (fmtlib also use it). I also recommend using `string_view` everywhere if it's possible; it's available
+since C++17, and if you want maximum performance, use the latest compiler with the latest C++ with maximum optimization (I use C++23 and some features from C++26 and C++29 or compiler specific):
 ```
 -std=c++23 -O3 -DNDEBUG + LTO
 ```

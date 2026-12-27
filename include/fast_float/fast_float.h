@@ -34,7 +34,7 @@ namespace fast_float {
  */
 template <typename T, typename UC = char,
           typename = FASTFLOAT_ENABLE_IF(is_supported_float_type<T>::value)>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 from_chars(UC const *first, UC const *last, T &value,
            chars_format const fmt = chars_format::general) noexcept;
 
@@ -47,16 +47,17 @@ from_chars(UC const *first, UC const *last, T &value,
  */
 template <performance_hints Hints, typename T, typename UC = char,
           typename = FASTFLOAT_ENABLE_IF(is_supported_float_type<T>::value)>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars(UC const *first, UC const *last, T &value,
-           chars_format fmt = chars_format::general) noexcept;
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars(UC const *first, UC const *last, T &value,
+               chars_format fmt = chars_format::general) noexcept;
 
 /**
  * Like from_chars, but accepts an `options` argument to govern number parsing.
  * Both for floating-point types and integer types.
  */
 template <typename T, typename UC = char>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 from_chars_advanced(UC const *first, UC const *last, T &value,
                     parse_options_t<UC> const options) noexcept;
 
@@ -67,9 +68,10 @@ from_chars_advanced(UC const *first, UC const *last, T &value,
  */
 template <performance_hints Hints, typename T, typename UC = char,
           typename = FASTFLOAT_ENABLE_IF(is_supported_float_type<T>::value)>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
-from_chars_advanced(UC const *first, UC const *last, T &value,
-                    parse_options_t<UC> const options) noexcept;
+FASTFLOAT_NODISCARD
+    fastfloat_inline FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+    from_chars_advanced(UC const *first, UC const *last, T &value,
+                        parse_options_t<UC> const options) noexcept;
 
 /**
  * This function multiplies an integer number by a power of 10 and returns
@@ -84,11 +86,11 @@ from_chars_advanced(UC const *first, UC const *last, T &value,
  * The implementation does not throw and does not allocate memory (e.g., with
  * `new` or `malloc`).
  */
-FASTFLOAT_CONSTEXPR20 inline double
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 inline double
 integer_times_pow10(uint64_t const mantissa,
                     int const decimal_exponent) noexcept;
 
-FASTFLOAT_CONSTEXPR20 inline double
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 inline double
 integer_times_pow10(int64_t const mantissa,
                     int const decimal_exponent) noexcept;
 
@@ -98,13 +100,13 @@ integer_times_pow10(int64_t const mantissa,
  * supported floating-point types (e.g. `double`, `float`).
  */
 template <typename T>
-FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20
     typename std::enable_if<is_supported_float_type<T>::value, T>::type
     integer_times_pow10(uint64_t const mantissa,
                         int const decimal_exponent) noexcept;
 
 template <typename T>
-FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20
     typename std::enable_if<is_supported_float_type<T>::value, T>::type
     integer_times_pow10(int64_t const mantissa,
                         int const decimal_exponent) noexcept;
@@ -118,7 +120,7 @@ FASTFLOAT_CONSTEXPR20
  *       fast_float::performance_hints::assume_round_to_nearest>(m, e);
  */
 template <typename T, performance_hints Hints, typename Int>
-fastfloat_inline FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20
     typename std::enable_if<is_supported_float_type<T>::value &&
                                 std::is_integral<Int>::value &&
                                 sizeof(Int) <= sizeof(uint64_t),
@@ -133,7 +135,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20
  *       fast_float::performance_hints::assume_round_to_nearest>(m, e);
  */
 template <performance_hints Hints, typename Int>
-fastfloat_inline FASTFLOAT_CONSTEXPR20
+FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20
     typename std::enable_if<std::is_integral<Int>::value &&
                                 sizeof(Int) <= sizeof(uint64_t),
                             double>::type
@@ -145,7 +147,7 @@ fastfloat_inline FASTFLOAT_CONSTEXPR20
  */
 template <typename T, typename UC = char,
           typename = FASTFLOAT_ENABLE_IF(is_supported_integer_type<T>::value)>
-FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
+FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 from_chars_result_t<UC>
 from_chars(UC const *first, UC const *last, T &value,
            int const base = 10) noexcept;
 
