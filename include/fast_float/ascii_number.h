@@ -425,12 +425,12 @@ parse_digits_until_19(UC const *&p, UC const *pend,
 }
 #endif
 
+#if FASTFLOAT_USE_SIMD
 // Call this if chars might not be 8 digits.
 // Using this style (instead of is_made_of_8_digits() then
 // parse_8_digits()) ensures we don't load SIMD registers twice.
-fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
-simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
-#if FASTFLOAT_USE_SIMD
+fastfloat_inline bool simd_parse_if_8_digits(char16_t const *chars,
+                                             uint64_t &i) noexcept {
   auto const data = load_16_bytes(chars);
 #if FASTFLOAT_X86_SIMD
   // Branchless "are all digits?" trick from Lemire:
@@ -455,13 +455,10 @@ simd_parse_if_8_digits(char16_t const *chars, uint64_t &i) noexcept {
     i = i * 100000000 + parse_8_digits(simd_read8(data));
     return true;
   }
-#else
-  (void)chars;
-  (void)i;
-#endif
 #endif
   return false;
 }
+#endif
 
 // dummy for compiler
 template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
@@ -511,8 +508,8 @@ fastfloat_inline char const *parse_decimal_digits(char const *p,
 template <typename UC, FASTFLOAT_ENABLE_IF(!std::is_same<UC, char>::value) = 0>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_digits(UC const *&p, UC const *const pend, uint64_t &i) noexcept {
-  if (!is_constant_evaluated()) {
-    if FASTFLOAT_CONSTEXPR17 (has_simd_opt<UC>()) {
+  if FASTFLOAT_CONSTEXPR17 (has_simd_opt<UC>()) {
+    if (!is_constant_evaluated()) {
       while (std::distance(p, pend) >= 8 &&
              simd_parse_if_8_digits(p, i)) { // may overflow, that's ok
         p += 8;
@@ -548,7 +545,6 @@ loop_parse_if_digits(char const *&p, char const *const pend,
 #endif
   }
 #endif
-  // Optimizes better than parse_if_eight_digits_unrolled() for char.
   while (std::distance(p, pend) >= 8 /*sizeof(uint64_t)*/) {
     auto const val = read_to_uint<uint64_t>(p);
     if (is_made_of_8_digits(val)) {
@@ -558,11 +554,6 @@ loop_parse_if_digits(char const *&p, char const *const pend,
       break;
     }
   }
-  // Consume a remaining 4-7 digit run in a single SWAR step instead of
-  // byte-by-byte (reuses the existing 4-digit helpers). The parsed result is
-  // identical either way. Historically gated to clang because gcc regressed on
-  // short remainders, but that verdict predates the span-elision restructure;
-  // with the leaner hot path the 4-digit step now wins on gcc as well.
   if (std::distance(p, pend) >= 4 /*sizeof(uint32_t)*/) {
     auto const val = read_to_uint<uint32_t>(p);
     if (is_made_of_4_digits(val)) {
