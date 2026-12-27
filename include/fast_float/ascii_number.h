@@ -20,7 +20,7 @@ namespace fast_float {
 
 template <typename UC>
 fastfloat_inline FASTFLOAT_CONSTEVAL bool has_simd_opt() noexcept {
-#ifdef FASTFLOAT_USE_SIMD
+#if FASTFLOAT_USE_SIMD
   return std::is_same<UC, char16_t>::value;
 #else
   return false;
@@ -41,11 +41,8 @@ fastfloat_inline constexpr bool is_integer(UC c) noexcept {
 }
 
 #if FASTFLOAT_HAS_BYTESWAP
-namespace {
 using std::byteswap;
-}
 #else
-
 fastfloat_inline constexpr uint64_t byteswap(uint64_t val) noexcept {
   return (val & 0xFF00000000000000) >> 56 | (val & 0x00FF000000000000) >> 40 |
          (val & 0x0000FF0000000000) >> 24 | (val & 0x000000FF00000000) >> 8 |
@@ -57,7 +54,6 @@ fastfloat_inline constexpr uint32_t byteswap(uint32_t val) noexcept {
   return (val >> 24) | ((val >> 8) & 0x0000FF00u) | ((val << 8) & 0x00FF0000u) |
          (val << 24);
 }
-
 #endif
 
 // Read UCs into an unsigned integer. Truncates UC if not char.
@@ -133,7 +129,7 @@ fastfloat_inline uint64_t simd_read8(char16_t const *chars) noexcept {
 }
 
 #endif
-
+#endif
 // dummy for compile
 template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
 uint64_t simd_read8(UC const *) {
@@ -414,16 +410,6 @@ parse_digits_until_19(UC const *&p, UC const *pend,
     mantissa = mantissa * 10 + static_cast<uint8_t>(*p - UC('0'));
   } while (++p != pend && mantissa < minimal_nineteen_digit_integer);
 }
-#else
-template <typename UC>
-fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-parse_digits_until_19(UC const *&p, UC const *pend,
-                      am_mant_t &mantissa) noexcept {
-  do {
-    mantissa = mantissa * 10 + static_cast<uint8_t>(*p - UC('0'));
-  } while (++p != pend && mantissa < minimal_nineteen_digit_integer);
-}
-#endif
 
 #if FASTFLOAT_USE_SIMD
 // Call this if chars might not be 8 digits.
@@ -459,12 +445,12 @@ fastfloat_inline bool simd_parse_if_8_digits(char16_t const *chars,
   return false;
 }
 #endif
-
-// dummy for compiler
+// dummy for compile
 template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
 constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
+
 
 fastfloat_inline uint64_t read_up_to_8(char const *p,
                                        am_digits const n) noexcept {

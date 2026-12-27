@@ -111,6 +111,10 @@
 
 #ifdef FASTFLOAT_USE_SIMD
 // user defined
+#if FASTFLOAT_USE_SIMD == 0
+#define FASTFLOAT_X86_SIMD 0
+#define FASTFLOAT_ARM_NEON 0
+#endif
 #elif defined(FASTFLOAT_X86_SIMD)
 // user defined level
 static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
@@ -158,6 +162,10 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 #else
 #define FASTFLOAT_SIMD_DISABLE_WARNINGS
 #define FASTFLOAT_SIMD_RESTORE_WARNINGS
+#endif
+#else
+#ifndef FASTFLOAT_USE_SIMD
+#define FASTFLOAT_USE_SIMD 0
 #endif
 #endif
 
