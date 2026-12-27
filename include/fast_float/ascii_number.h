@@ -451,7 +451,6 @@ constexpr bool simd_parse_if_8_digits(UC const *, uint64_t &) noexcept {
   return false;
 }
 
-
 fastfloat_inline uint64_t read_up_to_8(char const *p,
                                        am_digits const n) noexcept {
   if (n >= 4) {
