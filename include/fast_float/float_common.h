@@ -395,8 +395,8 @@ enum class performance_hints : uint8_t {
 };
 
 template <typename UC> struct from_chars_result_t {
-  FASTFLOAT_NO_UNIQUE_ADDRESS UC const *ptr FASTFLOAT_INDETERMINATE;
-  FASTFLOAT_NO_UNIQUE_ADDRESS std::errc ec FASTFLOAT_INDETERMINATE;
+  FASTFLOAT_NO_UNIQUE_ADDRESS UC const *ptr;
+  FASTFLOAT_NO_UNIQUE_ADDRESS std::errc ec;
 
   // https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2497r0.html
   constexpr explicit operator bool() const noexcept {
