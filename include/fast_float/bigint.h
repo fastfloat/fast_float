@@ -251,7 +251,7 @@ scalar_mul(limb x, limb y, limb &carry) noexcept {
   // fallback, no native 128-bit integer multiplication with carry.
   // on msvc, this optimizes identically, somehow.
   value128 z = full_multiplication(x, y);
-  bool overflow;
+  bool overflow FASTFLOAT_INDETERMINATE;
   z.low = scalar_add(z.low, carry, overflow);
   z.high += uint64_t(overflow); // cannot overflow
   carry = z.high;
@@ -347,15 +347,15 @@ template <limb_t size>
 FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20 bool
 long_mul(stackvec<size> &x, limb_span y) noexcept {
   auto xs = limb_span(x.data(), x.size());
-  FASTFLOAT_INDETERMINATE stackvec<size> z(xs);
+  stackvec<size> z(xs);
   auto zs = limb_span(z.data(), z.size());
 
   if (!y.empty()) {
     limb y0 = y[0];
     FASTFLOAT_TRY(small_mul(x, y0));
     for (limb_t index = 1; index != y.size(); ++index) {
-      limb const yi = y[index];
-      FASTFLOAT_INDETERMINATE stackvec<size> zi;
+      auto const yi = y[index];
+      stackvec<size> zi FASTFLOAT_INDETERMINATE;
       if (yi != 0) {
         // re-use the same buffer throughout
         zi.set_size(0);
@@ -422,12 +422,11 @@ template <typename = void> struct pow5_tables {
       7450580596923828125UL,
 #endif
   };
-#ifdef FASTFLOAT_64BIT_LIMB
   constexpr static limb large_power_of_5[] = {
+#ifdef FASTFLOAT_64BIT_LIMB
       1414648277510068013UL, 9180637584431281687UL, 4539964771860779200UL,
       10482974169319127550UL, 198276706040285095UL};
 #else
-  constexpr static limb large_power_of_5[] = {
       4279965485U, 329373468U,  4020270615U, 2137533757U, 4287402176U,
       1057042919U, 1071430142U, 2440757623U, 381945767U,  46164893U};
 #endif
@@ -479,7 +478,7 @@ struct bigint : pow5_tables<> {
     case 1:
       return uint64_hi64(vec.rindex(0), truncated);
     default:
-      uint64_t result = uint64_hi64(vec.rindex(0), vec.rindex(1), truncated);
+      auto result = uint64_hi64(vec.rindex(0), vec.rindex(1), truncated);
       truncated |= vec.nonzero(2);
       return result;
     }

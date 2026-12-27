@@ -250,11 +250,10 @@ static_assert(FASTFLOAT_X86_SIMD == 20 || FASTFLOAT_X86_SIMD == 30 ||
 // C++23 attribute assume()
 #if FASTFLOAT_CPLUSPLUS > 202002L && FASTFLOAT_HAS_CPP_ATTRIBUTE(assume)
 #define FASTFLOAT_ASSUME(expr)                                                 \
-  do {                                                                         \
-    bool const fastfloat_assumption = (expr);                                  \
-    FASTFLOAT_ASSERT(fastfloat_assumption);                                    \
-    [[assume(fastfloat_assumption)]];                                          \
-  } while (false)
+  {                                                                            \
+    FASTFLOAT_ASSERT(expr);                                                    \
+    [[assume(expr)]];                                                          \
+  }
 #else
 #define FASTFLOAT_ASSUME(expr) FASTFLOAT_ASSERT(expr)
 #endif
