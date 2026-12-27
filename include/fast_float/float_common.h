@@ -426,7 +426,7 @@ using parse_options = parse_options_t<char>;
 using std::bit_cast;
 #else
 template <typename To, typename From>
-FASTFLOAT_NODISCARD fastfloat_inline constexpr To bit_cast(const From &from) {
+fastfloat_inline constexpr To bit_cast(const From &from) {
   // Implementation of std::bit_cast for pre-C++20.
   auto to = To();
   // The cast suppresses a bogus -Wclass-memaccess on GCC.
@@ -438,10 +438,7 @@ FASTFLOAT_NODISCARD fastfloat_inline constexpr To bit_cast(const From &from) {
 #if FASTFLOAT_HAS_IS_CONSTANT_EVALUATED
 using std::is_constant_evaluated;
 #else
-FASTFLOAT_NODISCARD fastfloat_inline constexpr bool
-is_constant_evaluated() noexcept {
-  return false;
-}
+constexpr bool is_constant_evaluated() noexcept { return false; }
 #endif
 
 template <typename T>

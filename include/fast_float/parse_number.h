@@ -1105,8 +1105,7 @@ FASTFLOAT_CONSTEXPR20 T integer_times_pow10_slow(uint64_t mantissa,
 #endif
                                                  ) noexcept {
   T value FASTFLOAT_INDETERMINATE;
-  adjusted_mantissa am =
-      compute_float<binary_format<T>>(decimal_exponent, mantissa);
+  auto am = compute_float<binary_format<T>>(decimal_exponent, mantissa);
   to_float(
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
       is_negative,
@@ -1187,14 +1186,13 @@ integer_times_pow10(int64_t const mantissa,
 namespace detail {
 // Whether an integer is negative, without comparing an unsigned value to 0.
 template <typename Int>
-FASTFLOAT_NODISCARD constexpr
-    typename std::enable_if<std::is_signed<Int>::value, bool>::type
-    is_negative_integer(Int value) noexcept {
+constexpr typename std::enable_if<std::is_signed<Int>::value, bool>::type
+is_negative_integer(Int value) noexcept {
   return value < 0;
 }
 
 template <typename Int>
-FASTFLOAT_NODISCARD FASTFLOAT_CONSTEVAL
+FASTFLOAT_CONSTEVAL
     typename std::enable_if<!std::is_signed<Int>::value, bool>::type
     is_negative_integer(Int) noexcept {
   return false;
@@ -1214,9 +1212,9 @@ FASTFLOAT_NODISCARD fastfloat_inline FASTFLOAT_CONSTEXPR20
     integer_times_pow10(Int const mantissa,
                         int const decimal_exponent) noexcept {
 #ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
-  am_mant_t const m = static_cast<am_mant_t>(mantissa);
+  auto const m = static_cast<am_mant_t>(mantissa);
 #else
-  bool const is_negative = detail::is_negative_integer(mantissa);
+  auto const is_negative = detail::is_negative_integer(mantissa);
   // Negate as unsigned: -mantissa overflows for the most negative value.
   am_mant_t const m =
       is_negative ? am_mant_t(0) -
