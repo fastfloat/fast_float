@@ -303,10 +303,10 @@ bool check_overloads() {
   char const *last = input.data() + input.size();
   double d FASTFLOAT_INDETERMINATE;
   // explicit types
-  fast_float::from_chars<double>(first, last, d);
-  fast_float::from_chars<double, char>(first, last, d, chars_format::fixed);
-  fast_float::from_chars_advanced<double>(first, last, d,
-                                          fast_float::parse_options());
+  auto r = fast_float::from_chars<double>(first, last, d);
+  r = fast_float::from_chars<double, char>(first, last, d, chars_format::fixed);
+  r = fast_float::from_chars_advanced<double>(first, last, d,
+                                              fast_float::parse_options());
   // the address of an overload
   fast_float::from_chars_result_t<char> (*pointer)(char const *, char const *,
                                                    double &, chars_format) =
@@ -318,11 +318,12 @@ bool check_overloads() {
   }
   // integers
   std::string_view const integer = "-125";
-  int i = 0;
-  fast_float::from_chars(integer.data(), integer.data() + integer.size(), i);
-  long l = 0;
-  fast_float::from_chars<long>(integer.data(), integer.data() + integer.size(),
-                               l, 10);
+  int i FASTFLOAT_INDETERMINATE;
+  r = fast_float::from_chars(integer.data(), integer.data() + integer.size(),
+                             i);
+  long l FASTFLOAT_INDETERMINATE;
+  r = fast_float::from_chars<long>(integer.data(),
+                                   integer.data() + integer.size(), l, 10);
   if (i != -125 || l != -125) {
     std::cerr << "integer from_chars failed\n";
     return false;
