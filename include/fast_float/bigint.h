@@ -607,7 +607,7 @@ struct bigint : pow5_tables<> {
     return limb_bits * vec.size() - ctlz();
   }
 
- FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 bool mul(limb y) noexcept {
+  FASTFLOAT_NODISCARD FASTFLOAT_CONSTEXPR20 bool mul(limb y) noexcept {
     return small_mul(vec, y);
   }
 
