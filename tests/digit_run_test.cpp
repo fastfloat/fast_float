@@ -75,7 +75,8 @@ int main() {
       for (size_t fraction = 0; fraction <= 25; fraction++) {
         std::string number = d.substr(0, integer);
         if (fraction > 0) {
-          number += "." + d.substr(0, fraction);
+          number += '.';
+          number += d.substr(0, fraction);
         }
         check(number, {});
         check(number + "e-5", {});
