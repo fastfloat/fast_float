@@ -276,6 +276,8 @@ bool simd_parse_if_eight_digits_unrolled(UC const *, uint64_t &) {
 //   often slower (e.g., by about 20% with 17 digits after the decimal point,
 //   which leave a single digit after two blocks).
 // We favor the first case: the number of digits usually varies in actual data.
+// It is meant for the digits after the decimal point. Integers are often short,
+// and a single digit is much cheaper to parse with a loop.
 template <typename UC>
 fastfloat_really_inline void
 parse_digits_at_least_eight_chars(UC const *&p, UC const *const pend,
@@ -334,12 +336,6 @@ loop_parse_if_eight_digits(UC const *&p, UC const *const pend, uint64_t &i) {
   if (!has_simd_opt<UC>()) {
     return;
   }
-  if (!cpp20_and_in_constexpr()) {
-    if (pend - p >= 8) {
-      parse_digits_at_least_eight_chars(p, pend, i);
-    }
-    return;
-  }
   while ((std::distance(p, pend) >= 8) &&
          simd_parse_if_eight_digits_unrolled(
              p, i)) { // in rare cases, this will overflow, but that's ok
@@ -350,10 +346,6 @@ loop_parse_if_eight_digits(UC const *&p, UC const *const pend, uint64_t &i) {
 fastfloat_really_inline FASTFLOAT_CONSTEXPR20 void
 loop_parse_if_eight_digits(char const *&p, char const *const pend,
                            uint64_t &i) {
-  if (!cpp20_and_in_constexpr() && pend - p >= 8) {
-    parse_digits_at_least_eight_chars(p, pend, i);
-    return;
-  }
   // optimizes better than parse_if_eight_digits_unrolled() for UC = char.
   while ((std::distance(p, pend) >= 8) &&
          is_made_of_eight_digits_fast(read8_to_u64(p))) {
@@ -645,7 +637,12 @@ parse_number_string_impl(UC const *p, UC const *pend,
     UC const *before = p;
     // can occur at most twice without overflowing, but let it occur more, since
     // for integers with many digits, digit parsing is the primary bottleneck.
-    loop_parse_if_eight_digits(p, pend, i);
+    if ((std::is_same<UC, char>::value || has_simd_opt<UC>()) &&
+        !cpp20_and_in_constexpr() && pend - p >= 8) {
+      parse_digits_at_least_eight_chars(p, pend, i);
+    } else {
+      loop_parse_if_eight_digits(p, pend, i);
+    }
 
     while ((p != pend) && is_integer(*p)) {
       uint8_t digit = uint8_t(*p - UC('0'));
