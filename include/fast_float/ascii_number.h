@@ -263,9 +263,19 @@ bool simd_parse_if_eight_digits_unrolled(UC const *, uint64_t &) {
 }
 
 // Consumes all the digits at the start of [p, pend), which must hold at least
-// eight characters. Instead of looping over the digits left after the blocks of
-// eight, we convert them in one step: their number is hard to predict. May
-// overflow, that's ok. Only for char and for the types with has_simd_opt.
+// eight characters. May overflow, that's ok. Only for char and for the types
+// with has_simd_opt.
+//
+// After the blocks of eight digits, we count the 1 to 7 digits left and we
+// convert them in one step, instead of looping over them. It is a trade-off:
+// - When the number of digits varies from one number to the next, the exit of a
+//   loop is often mispredicted. One step is then much faster (e.g., 1.3 to 1.9
+//   times with 1 to 15 digits after the decimal point, comma-separated).
+// - When all numbers have the same number of digits, a loop is well predicted,
+//   and it is cheaper than one step if it has little to do. One step is then
+//   often slower (e.g., by about 20% with 17 digits after the decimal point,
+//   which leave a single digit after two blocks).
+// We favor the first case: the number of digits usually varies in actual data.
 template <typename UC>
 fastfloat_really_inline void
 parse_digits_at_least_eight_chars(UC const *&p, UC const *const pend,
@@ -291,7 +301,9 @@ parse_digits_at_least_eight_chars(UC const *&p, UC const *const pend,
     }
     i = i * 100000000 + parse_eight_digit_values_unrolled(values);
     p += 8;
-    if (p == pend) {
+    // Without a digit left, the conversion below would be wasted: it matters
+    // when many numbers have exactly 8 or 16 digits.
+    if (p == pend || !is_integer(*p)) {
       return;
     }
     size_t const left = size_t(pend - p);
