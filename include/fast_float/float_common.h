@@ -514,13 +514,14 @@ fastfloat_strncasecmp(UC const *actual_mixedcase,
 
 // a pointer and a length to a contiguous block of memory
 template <typename T> struct span {
-  FASTFLOAT_NO_UNIQUE_ADDRESS T const *_ptr FASTFLOAT_INDETERMINATE;
+  // Can't use indeterminate, because of GCC.
+  FASTFLOAT_NO_UNIQUE_ADDRESS T const *_ptr;
   FASTFLOAT_NO_UNIQUE_ADDRESS am_digits _size;
 
   constexpr span(T const *ptr, am_digits size) noexcept
       : _ptr(ptr), _size(size) {}
 
-  constexpr span() noexcept : _size(0) {}
+  constexpr span() noexcept = default;
 
   FASTFLOAT_NODISCARD constexpr am_digits size() const noexcept {
     return _size;
