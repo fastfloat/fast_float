@@ -1704,10 +1704,10 @@ FASTFLOAT_NODISCARD static constexpr am_mant_t int_cmp_zeros() {
   static_assert((sizeof(UC) == 1) || (sizeof(UC) == 2) || (sizeof(UC) == 4),
                 "Unsupported character size");
   switch (sizeof(UC)) {
-  case 4:
+  case 2:
     return (am_mant_t(UC('0')) << 48 | am_mant_t(UC('0')) << 32 |
             am_mant_t(UC('0')) << 16 | UC('0'));
-  case 2:
+  case 4:
     return (am_mant_t(UC('0')) << 32 | UC('0'));
   default:
     return 0x3030303030303030;
