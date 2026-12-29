@@ -287,6 +287,23 @@ namespace fast_float {
 // 64 bit integer is used because mantissa can be up to 53 bits for double.
 // An unsigned int avoids signed overflows (which are bad)
 typedef uint_fast64_t am_mant_t;
+typedef uint64_t am_mant_param_t;
+
+// 16 bit signed integer is used for power to cover all possible exponents
+// up to 128 bit IEEE float and only 256 bit format requires 19 bits.
+typedef int_fast16_t am_pow_t;
+typedef int16_t am_pow_param_t;
+
+// Power bias is signed for handling a denormal float or an invalid mantissa.
+// Bias so we can get the real exponent with an invalid adjusted_mantissa.
+constexpr static am_pow_t invalid_am_bias =
+    std::numeric_limits<am_pow_param_t>::min() + 1;
+
+// constexpr static am_pow_t am_bias_limit =
+//     (std::numeric_limits<int16_t>::max() / 16) - 1;
+constexpr static am_pow_t am_bias_limit =
+    std::numeric_limits<am_pow_param_t>::max() /
+    std::numeric_limits<am_pow_param_t>::digits;
 
 // The number of digits in the mantissa.
 typedef uint_fast16_t am_digits;
@@ -296,17 +313,6 @@ typedef uint_fast8_t limb_t;
 
 // Size of bits in the mantissa and path and rounding shifts.
 typedef int_fast8_t am_bits_t;
-
-// 16 bit signed integer is used for power to cover all possible exponents
-// up to 128 bit IEEE float and only 256 bit format requires 19 bits.
-typedef int_fast16_t am_pow_t;
-
-// Power bias is signed for handling a denormal float or an invalid mantissa.
-// Bias so we can get the real exponent with an invalid adjusted_mantissa.
-constexpr static am_pow_t invalid_am_bias =
-    std::numeric_limits<int16_t>::min() + 1;
-constexpr static am_pow_t am_bias_limit =
-    (std::numeric_limits<int16_t>::max() / 16) - 1;
 
 // Type for enum chars_format.
 #ifdef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
@@ -508,13 +514,13 @@ fastfloat_strncasecmp(UC const *actual_mixedcase,
 
 // a pointer and a length to a contiguous block of memory
 template <typename T> struct span {
-  FASTFLOAT_NO_UNIQUE_ADDRESS T const *_ptr;
+  FASTFLOAT_NO_UNIQUE_ADDRESS T const *_ptr FASTFLOAT_INDETERMINATE;
   FASTFLOAT_NO_UNIQUE_ADDRESS am_digits _size;
 
   constexpr span(T const *ptr, am_digits size) noexcept
       : _ptr(ptr), _size(size) {}
 
-  constexpr span() noexcept = default;
+  constexpr span() noexcept : _size(0) {}
 
   FASTFLOAT_NODISCARD constexpr am_digits size() const noexcept {
     return _size;
@@ -1696,11 +1702,15 @@ template <typename UC>
 FASTFLOAT_NODISCARD static constexpr am_mant_t int_cmp_zeros() {
   static_assert((sizeof(UC) == 1) || (sizeof(UC) == 2) || (sizeof(UC) == 4),
                 "Unsupported character size");
-  return (sizeof(UC) == 1) ? 0x3030303030303030
-         : (sizeof(UC) == 2)
-             ? (am_mant_t(UC('0')) << 48 | am_mant_t(UC('0')) << 32 |
-                am_mant_t(UC('0')) << 16 | UC('0'))
-             : (am_mant_t(UC('0')) << 32 | UC('0'));
+  switch (sizeof(UC)) {
+  case 4:
+    return (am_mant_t(UC('0')) << 48 | am_mant_t(UC('0')) << 32 |
+            am_mant_t(UC('0')) << 16 | UC('0'));
+  case 2:
+    return (am_mant_t(UC('0')) << 32 | UC('0'));
+  default:
+    return 0x3030303030303030;
+  }
 }
 
 template <typename UC>

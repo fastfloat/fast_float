@@ -148,10 +148,10 @@ uint64_t simd_read8(UC const *) {
 // its digit (0..9) instead of its ASCII code. Zero bytes act as leading zeros.
 FASTFLOAT_NODISCARD fastfloat_inline constexpr uint32_t
 parse_8_digit_values(uint64_t val) noexcept {
-  uint64_t const mask = 0x000000FF000000FF;
-  uint64_t const mul1 = 0x000F424000000064; // 100 + (1000000ULL << 32)
-  uint64_t const mul2 = 0x0000271000000001; // 1 + (10000ULL << 32)
-  val = (val * 10) + (val >> 8);            // val = (val * 2561) >> 8;
+  uint64_t constexpr mask = 0x000000FF000000FF;
+  uint64_t constexpr mul1 = 100 + (1000000ULL << 32);
+  uint64_t constexpr mul2 = 1 + (10000ULL << 32);
+  val = (val * 10) + (val >> 8); // val = (val * 2561) >> 8; // 2561?!
   val = (((val & mask) * mul1) + (((val >> 16) & mask) * mul2)) >> 32;
   return static_cast<uint32_t>(val);
 }
@@ -506,7 +506,8 @@ parse_decimal_digits(char const *p, char const *const pend,
 
 template <typename UC, FASTFLOAT_ENABLE_IF(!std::is_same<UC, char>::value) = 0>
 fastfloat_inline FASTFLOAT_CONSTEXPR20 void
-loop_parse_if_digits(UC const *&p, UC const *const pend, uint64_t &i) noexcept {
+loop_parse_if_digits(UC const *&p, UC const *const pend,
+                     am_mant_t &i) noexcept {
   if FASTFLOAT_CONSTEXPR17 (has_simd_opt<UC>()) {
     if (!is_constant_evaluated()) {
       while (std::distance(p, pend) >= 8 &&
@@ -604,8 +605,6 @@ template <typename UC> struct parsed_number_string_t {
   FASTFLOAT_NO_UNIQUE_ADDRESS bool invalid;
   FASTFLOAT_NO_UNIQUE_ADDRESS bool too_many_digits;
 
-  // contains the range of the significant digits, fully optional,
-  // only matters if it's length > 0
   FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> integer;
   FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> fraction;
 };
@@ -648,12 +647,17 @@ parse_short_number(UC const *p, UC const *pend, UC const decimal_point,
   if FASTFLOAT_CONSTEXPR17 (!std::is_same<UC, char>::value) {
     return false;
   }
-  am_mant_t const ones = 0x0101010101010101;
-  am_mant_t const high = 0x8080808080808080;
+  am_mant_t constexpr ones = 0x0101010101010101;
+  am_mant_t constexpr high = 0x8080808080808080;
   auto const n = static_cast<am_digits>(pend - p); // in [1, 8]
   auto const w = read_up_to_8(reinterpret_cast<char const *>(p), n);
+
   // Per byte, the high bit tells us whether it is one of our n characters.
-  auto const in_range = (~am_mant_t(0) >> (64 - 8 * n)) & high;
+  auto const in_range =
+      (~am_mant_t(0) >>
+       (std::numeric_limits<am_mant_t>::digits - sizeof(am_mant_t) * n)) &
+      high;
+
   // Setting the high bit of each byte prevents borrows between bytes.
   // Bytes that already have it set, such as 0xB0..0xB9, are not digits.
   auto const ascii = high & ~w;
@@ -667,9 +671,12 @@ parse_short_number(UC const *p, UC const *pend, UC const decimal_point,
   auto const has_sign =
       (first == uint8_t('-')) | (allow_plus & (first == uint8_t('+')));
 #endif
+
   // the high bit of the last decimal point (or 0 if there is none)
   auto const lz = static_cast<limb_t>(leading_zeroes(dot | 1));
-  auto const last_dot_bit = static_cast<limb_t>(63 - lz);
+  auto const last_dot_bit =
+      static_cast<limb_t>(std::numeric_limits<am_mant_t>::digits - 1 - lz);
+
   // We need at least one digit, at most one decimal point (once the last one is
   // shifted to the top bit, no other remains), and nothing else.
   if (((digits | dot
@@ -678,29 +685,39 @@ parse_short_number(UC const *p, UC const *pend, UC const decimal_point,
 #endif
             ) ^
        in_range) |
-      ((dot << lz) & 0x7fffffffffffffff) | am_mant_t(digits == 0)) {
+      ((dot << lz)
+#ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
+       & 0x7fffffffffffffff // am_mant_t sign mask
+#endif
+       ) |
+      am_mant_t(digits == 0)) {
     return false;
   }
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   negative = (first == uint8_t('-'));
 #endif
+
   // We remove the decimal point: the bytes after it move down by one.
   auto const before_dot = (dot >> 7) - 1; // all ones if there is no dot
   auto c = (w & before_dot) | ((w >> 8) & ~before_dot);
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
   // The sign becomes a leading zero.
-  c ^= uint64_t(has_sign) * (first ^ uint8_t('0'));
+  c ^= am_mant_t(has_sign) * (first ^ uint8_t('0'));
 #endif
+
   auto const length = n - (dot != 0); // in [1, 8]
   FASTFLOAT_ASSUME(length >= 1 && length <= 8);
   // The digit values, right-aligned so that the missing leading digits are
   // zeros: the bytes after the last digit are shifted out.
   auto d = (c ^ 0x3030303030303030) << (8 * (8 - length));
+
   // as in parse_8_digits, after the subtraction of '0'
   d = (d * 10) + (d >> 8);
+
   mantissa = (((d & 0x000000FF000000FF) * (100 + (1000000ULL << 32))) +
               (((d >> 16) & 0x000000FF000000FF) * (1 + (10000ULL << 32)))) >>
              32;
+
   // minus the number of digits after the decimal point
   exponent = (dot != 0) ? -am_pow_t(n - 1 - last_dot_bit / 8) : 0;
   return true;
@@ -738,10 +755,12 @@ FASTFLOAT_NODISCARD
        *p == UC('+'));
   if FASTFLOAT_CONSTEXPR17 (branchless_sign && !json_fmt && !javascript_fmt) {
     auto const c =
-        uint64_t(static_cast<typename std::make_unsigned<UC>::type>(*p));
-    auto skip = (((c ^ uint64_t('-')) - 1) >> 63);
+        am_mant_t(static_cast<typename std::make_unsigned<UC>::type>(*p));
+    auto skip = (((c ^ am_mant_t('-')) - 1) >>
+                 (std::numeric_limits<am_mant_t>::digits - 1));
     if (chars_format_t(options.format & chars_format::allow_leading_plus)) {
-      skip |= (((c ^ uint64_t('+')) - 1) >> 63);
+      skip |= (((c ^ am_mant_t('+')) - 1) >>
+               (std::numeric_limits<am_mant_t>::digits - 1));
     }
     p += skip;
   } else if (has_sign) {
