@@ -605,8 +605,8 @@ template <typename UC> struct parsed_number_string_t {
   FASTFLOAT_NO_UNIQUE_ADDRESS bool invalid;
   FASTFLOAT_NO_UNIQUE_ADDRESS bool too_many_digits;
 
-  FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> integer;
-  FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> fraction;
+  FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> integer FASTFLOAT_INDETERMINATE;
+  FASTFLOAT_NO_UNIQUE_ADDRESS span<UC const> fraction FASTFLOAT_INDETERMINATE;
 };
 
 using byte_span = span<char const>;
