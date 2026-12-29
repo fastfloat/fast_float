@@ -88,7 +88,7 @@ jobs:
         run: |
           mkdir -p amalgamation/fast_float
           cp fast_float.h amalgamation/fast_float/
-          g++ -O2 -std=c++17 -Iamalgamation -o amalgamation/string_test tests/string_test.cpp
+          g++ -O3 -std=c++23 -Iamalgamation -o amalgamation/string_test tests/string_test.cpp
           ./amalgamation/string_test
 
       - name: Build and test

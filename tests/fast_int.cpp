@@ -2,15 +2,9 @@
 #error fastfloat requires a C++ compiler
 #endif
 
-// We want to enable the tests only for C++17 and above.
-#ifndef FASTFLOAT_CPLUSPLUS
-#if defined(_MSVC_LANG) && !defined(__clang__)
-#define FASTFLOAT_CPLUSPLUS (_MSC_VER == 1900 ? 201103L : _MSVC_LANG)
-#else
-#define FASTFLOAT_CPLUSPLUS __cplusplus
-#endif
-#endif
+#include "fast_float/fast_float.h"
 
+// We want to enable the tests only for C++17 and above.
 #if FASTFLOAT_CPLUSPLUS >= 201703L
 
 #include <cstdlib>

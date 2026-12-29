@@ -13,7 +13,7 @@ env:
 services:
   - docker
 
-# the ppc64le and s390x images use cmake 3.10, but fast_float requires 3.11.
+# the ppc64le and s390x images use cmake 3.10, but fast_float requires 3.31.
 # so we compile cmake from source in those images.
 # - tried the kitware ppa but that is using 3.10 as well
 # - tried also using snap to get a more recent version but that failed with
@@ -24,12 +24,12 @@ matrix:
     - arch: ppc64le
       os: linux
       env:
-        - CMAKE_SRC="https://github.com/Kitware/CMake/releases/download/v3.11.4/cmake-3.11.4.tar.gz"
+        - CMAKE_SRC="https://github.com/Kitware/CMake/releases/download/v3.31.12/cmake-3.31.12.tar.gz"
 
     - arch: s390x
       os: linux
       env:
-        - CMAKE_SRC="https://github.com/Kitware/CMake/releases/download/v3.11.4/cmake-3.11.4.tar.gz"
+        - CMAKE_SRC="https://github.com/Kitware/CMake/releases/download/v3.31.12/cmake-3.31.12.tar.gz"
 
     - arch: amd64
       os: linux

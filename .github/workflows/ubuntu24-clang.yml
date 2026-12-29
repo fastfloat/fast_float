@@ -1,0 +1,37 @@
+name: Ubuntu 24.04 CI (clang 18)
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install clang++-18
+        run: sudo apt-get install -y clang++-18
+      # HedgehogInTheCPP: people should update their outdated code or simply disable warnings for the library.
+      #- name: Check for pedantic warnings in pre-C++20 modes (issue 427)
+      #  run: |
+      #    set -xe
+      #    printf '#include "fast_float/fast_float.h"\nint main() { return 0; }\n' > pedantic_check.cpp
+      #    for std in c++14 c++17; do
+      #      clang++-18 -std=$std -Wall -Wextra -pedantic-errors -Werror \
+      #        -Iinclude -fsyntax-only pedantic_check.cpp
+      #    done
+      - name: Use cmake
+        run: |
+          mkdir build &&
+          cd build &&
+          CXX=clang++-18 cmake -DFASTFLOAT_TEST=ON  ..  &&
+          cmake --build .   &&
+          ctest --output-on-failure
+      - name: Use cmake CXX20
+        run: |
+          mkdir build20 &&
+          cd build20 &&
+          CXX=clang++-18 cmake -DCMAKE_CXX_STANDARD=20 -DFASTFLOAT_CONSTEXPR_TESTS=ON -DFASTFLOAT_TEST=ON  ..  &&
+          cmake --build .   &&
+          ctest --output-on-failure

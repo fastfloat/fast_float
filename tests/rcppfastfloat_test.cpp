@@ -8,9 +8,9 @@
 #include <vector>
 
 struct test_data {
-  std::string input;
-  bool expected_success;
-  double expected_result;
+  const std::string input;
+  const bool expected_success;
+  const double expected_result;
 };
 
 bool eddelbuettel() {
@@ -39,6 +39,7 @@ bool eddelbuettel() {
       {"NaN", true, std::numeric_limits<double>::quiet_NaN()},
       {"", false, 0.0},
       {"-Inf", true, -std::numeric_limits<double>::infinity()},
+      {"nAn(AHTunG)", true, std::numeric_limits<double>::quiet_NaN()},
       {"+2.2", true, 2.2},
       {"1d+4", false, 0.0},
       {"1d-1", false, 0.0},
@@ -51,10 +52,10 @@ bool eddelbuettel() {
       {"-+inf", false, 0.0},
       {"-+nan", false, 0.0},
   };
-  for (size_t i = 0; i < test_datas.size(); i++) {
-    auto const &input = test_datas[i].input;
-    auto const expected_success = test_datas[i].expected_success;
-    auto const expected_result = test_datas[i].expected_result;
+  for (const auto &i : test_datas) {
+    auto const &input = i.input;
+    auto const expected_success = i.expected_success;
+    auto const expected_result = i.expected_result;
     double result;
     // answer contains a error code and a pointer to the end of the
     // parsed region (on success).
@@ -64,7 +65,7 @@ bool eddelbuettel() {
             fast_float::chars_format::allow_leading_plus |
             fast_float::chars_format::skip_white_space);
     if (answer.ec != std::errc()) {
-      std::cout << "could not parse" << std::endl;
+      std::cout << "could not parse:" << input << std::endl;
       if (expected_success) {
         return false;
       }
@@ -82,21 +83,21 @@ bool eddelbuettel() {
       }
     }
     if (non_space_trailing_content) {
-      std::cout << "found trailing content " << std::endl;
+      std::cout << "found trailing content: " << input << std::endl;
       if (!expected_success) {
         continue;
       } else {
         return false;
       }
     }
-    std::cout << "parsed " << result << std::endl;
+    std::cout << "parsed " << result << " from: " << input << std::endl;
     if (!expected_success) {
       return false;
     }
     if (result != expected_result &&
         !(std::isnan(result) && std::isnan(expected_result))) {
       std::cout << "results do not match. Expected " << expected_result
-                << std::endl;
+                << " for: " << input << std::endl;
       return false;
     }
   }
