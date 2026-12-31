@@ -120,7 +120,8 @@ fastfloat_really_inline uint64_t simd_read8_to_u64(char16_t const *chars) {
 
 fastfloat_really_inline uint64_t simd_read8_to_u64(uint16x8_t const data) {
   FASTFLOAT_SIMD_DISABLE_WARNINGS
-  uint8x8_t utf8_packed = vmovn_u16(data);
+  // Saturate instead of truncating: U+0130 must not become '0'.
+  uint8x8_t utf8_packed = vqmovn_u16(data);
   return vget_lane_u64(vreinterpret_u64_u8(utf8_packed), 0);
   FASTFLOAT_SIMD_RESTORE_WARNINGS
 }
@@ -259,6 +260,74 @@ template <typename UC, FASTFLOAT_ENABLE_IF(!has_simd_opt<UC>()) = 0>
 // dummy for compile
 bool simd_parse_if_eight_digits_unrolled(UC const *, uint64_t &) {
   return 0;
+}
+
+// Consumes all the digits at the start of [p, pend), which must hold at least
+// eight characters. May overflow, that's ok. Only for char and for the types
+// with has_simd_opt.
+//
+// After the blocks of eight digits, we count the 1 to 7 digits left and we
+// convert them in one step, instead of looping over them. It is a trade-off:
+// - When the number of digits varies from one number to the next, the exit of a
+//   loop is often mispredicted. One step is then much faster (e.g., 1.3 to 1.9
+//   times with 1 to 15 digits after the decimal point, comma-separated).
+// - When all numbers have the same number of digits, a loop is well predicted,
+//   and it is cheaper than one step if it has little to do. One step is then
+//   often slower (e.g., by about 20% with 17 digits after the decimal point,
+//   which leave a single digit after two blocks).
+// We favor the first case: the number of digits usually varies in actual data.
+// It is meant for the digits after the decimal point. Integers are often short,
+// and a single digit is much cheaper to parse with a loop.
+template <typename UC>
+fastfloat_really_inline void
+parse_digits_at_least_eight_chars(UC const *&p, UC const *const pend,
+                                  uint64_t &i) noexcept {
+  // One character per byte, the first one in the least significant byte. Code
+  // units that do not fit in a byte must not become digits.
+  auto const read = [](UC const *chars) noexcept -> uint64_t {
+    return has_simd_opt<UC>() ? simd_read8_to_u64(chars) : read8_to_u64(chars);
+  };
+  uint64_t chunk = read(p);
+  while (true) {
+    uint64_t const values = chunk - 0x3030303030303030;
+    uint64_t const non_digits =
+        ((chunk + 0x4646464646464646) | values) & 0x8080808080808080;
+    if (non_digits != 0) {
+      // Only the first n < 8 characters are digits: shift out the others, which
+      // leaves leading zeros.
+      uint32_t const n = uint32_t(countr_zero_64(non_digits)) >> 3;
+      i = i * int_luts<>::small_power_of_ten[n] +
+          parse_eight_digit_values_unrolled((values << (56 - 8 * n)) << 8);
+      p += n;
+      return;
+    }
+    i = i * 100000000 + parse_eight_digit_values_unrolled(values);
+    p += 8;
+    // Without a digit left, the conversion below would be wasted: it matters
+    // when many numbers have exactly 8 or 16 digits.
+    if (p == pend || !is_integer(*p)) {
+      return;
+    }
+    size_t const left = size_t(pend - p);
+    if (left >= 8) {
+      chunk = read(p);
+      continue;
+    }
+    // Fewer than eight characters left: load the last eight, some of which we
+    // have already consumed.
+    chunk = read(pend - 8);
+    // Often, the number ends at pend. Testing for it is not needed for
+    // correctness, but the result then does not depend on counting the digits.
+    uint64_t const tail =
+        (chunk ^ 0x3030303030303030) & (~uint64_t(0) << (64 - 8 * left));
+    if ((((tail + 0x7676767676767676) | tail) & 0x8080808080808080) == 0) {
+      i = i * int_luts<>::small_power_of_ten[left] +
+          parse_eight_digit_values_unrolled(tail);
+      p = pend;
+      return;
+    }
+    chunk >>= 64 - 8 * left; // the zero bytes shifted in are not digits
+  }
 }
 
 template <typename UC, FASTFLOAT_ENABLE_IF(!std::is_same<UC, char>::value) = 0>
@@ -568,7 +637,12 @@ parse_number_string_impl(UC const *p, UC const *pend,
     UC const *before = p;
     // can occur at most twice without overflowing, but let it occur more, since
     // for integers with many digits, digit parsing is the primary bottleneck.
-    loop_parse_if_eight_digits(p, pend, i);
+    if ((std::is_same<UC, char>::value || has_simd_opt<UC>()) &&
+        !cpp20_and_in_constexpr() && pend - p >= 8) {
+      parse_digits_at_least_eight_chars(p, pend, i);
+    } else {
+      loop_parse_if_eight_digits(p, pend, i);
+    }
 
     while ((p != pend) && is_integer(*p)) {
       uint8_t digit = uint8_t(*p - UC('0'));
