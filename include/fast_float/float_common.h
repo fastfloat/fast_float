@@ -1305,7 +1305,7 @@ template <typename UC> constexpr bool is_space(UC c) {
   return static_cast<UnsignedUC>(c) < 256 && space_lut<>::value[uint8_t(c)];
 }
 
-template <typename UC> static constexpr uint64_t int_cmp_zeros() {
+template <typename UC> constexpr uint64_t int_cmp_zeros() {
   static_assert((sizeof(UC) == 1) || (sizeof(UC) == 2) || (sizeof(UC) == 4),
                 "Unsupported character size");
   return (sizeof(UC) == 1) ? 0x3030303030303030
@@ -1315,7 +1315,7 @@ template <typename UC> static constexpr uint64_t int_cmp_zeros() {
              : (uint64_t(UC('0')) << 32 | UC('0'));
 }
 
-template <typename UC> static constexpr int int_cmp_len() {
+template <typename UC> constexpr int int_cmp_len() {
   return sizeof(uint64_t) / sizeof(UC);
 }
 

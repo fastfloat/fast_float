@@ -12,26 +12,34 @@
 namespace fast_float {
 
 // 1e0 to 1e19
-constexpr static uint64_t powers_of_ten_uint64[] = {1UL,
-                                                    10UL,
-                                                    100UL,
-                                                    1000UL,
-                                                    10000UL,
-                                                    100000UL,
-                                                    1000000UL,
-                                                    10000000UL,
-                                                    100000000UL,
-                                                    1000000000UL,
-                                                    10000000000UL,
-                                                    100000000000UL,
-                                                    1000000000000UL,
-                                                    10000000000000UL,
-                                                    100000000000000UL,
-                                                    1000000000000000UL,
-                                                    10000000000000000UL,
-                                                    100000000000000000UL,
-                                                    1000000000000000000UL,
-                                                    10000000000000000000UL};
+template <typename = void> struct powers_of_ten_uint64 {
+  static constexpr uint64_t value[] = {1UL,
+                                       10UL,
+                                       100UL,
+                                       1000UL,
+                                       10000UL,
+                                       100000UL,
+                                       1000000UL,
+                                       10000000UL,
+                                       100000000UL,
+                                       1000000000UL,
+                                       10000000000UL,
+                                       100000000000UL,
+                                       1000000000000UL,
+                                       10000000000000UL,
+                                       100000000000000UL,
+                                       1000000000000000UL,
+                                       10000000000000000UL,
+                                       100000000000000000UL,
+                                       1000000000000000000UL,
+                                       10000000000000000000UL};
+};
+
+#if FASTFLOAT_DETAIL_MUST_DEFINE_CONSTEXPR_VARIABLE
+
+template <typename T> constexpr uint64_t powers_of_ten_uint64<T>::value[];
+
+#endif
 
 // calculate the exponent, in scientific notation, of the number.
 // this algorithm is not even close to optimized, but it has no practical
@@ -283,7 +291,7 @@ parse_mantissa(bigint &result, parsed_number_string_t<UC> &num,
     }
     if (digits == max_digits) {
       // add the temporary value, then check if we've truncated any digits
-      add_native(result, limb(powers_of_ten_uint64[counter]), value);
+      add_native(result, limb(powers_of_ten_uint64<>::value[counter]), value);
       bool truncated = is_truncated(p, pend);
       if (num.fraction.ptr != nullptr) {
         truncated |= is_truncated(num.fraction);
@@ -293,7 +301,7 @@ parse_mantissa(bigint &result, parsed_number_string_t<UC> &num,
       }
       return;
     } else {
-      add_native(result, limb(powers_of_ten_uint64[counter]), value);
+      add_native(result, limb(powers_of_ten_uint64<>::value[counter]), value);
       counter = 0;
       value = 0;
     }
@@ -317,14 +325,14 @@ parse_mantissa(bigint &result, parsed_number_string_t<UC> &num,
       }
       if (digits == max_digits) {
         // add the temporary value, then check if we've truncated any digits
-        add_native(result, limb(powers_of_ten_uint64[counter]), value);
+        add_native(result, limb(powers_of_ten_uint64<>::value[counter]), value);
         bool truncated = is_truncated(p, pend);
         if (truncated) {
           round_up_bigint(result, digits);
         }
         return;
       } else {
-        add_native(result, limb(powers_of_ten_uint64[counter]), value);
+        add_native(result, limb(powers_of_ten_uint64<>::value[counter]), value);
         counter = 0;
         value = 0;
       }
