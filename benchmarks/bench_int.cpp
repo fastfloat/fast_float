@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <random>
 #include <string>
+#include <string_view>
 #include <vector>
 
 static void pretty_print(size_t volume, std::string name,
@@ -57,7 +58,9 @@ static void bench(std::string name, const std::vector<T> &values) {
   };
   auto separate = [&]() {
     uint64_t sum = 0;
-    for (auto const &s : pieces) {
+    // Going through a view, we access the std::string only once: the cost of
+    // an access depends on the standard library.
+    for (std::string_view const s : pieces) {
       T v;
       auto r = fast_float::from_chars(s.data(), s.data() + s.size(), v);
       if (r.ec != std::errc()) {

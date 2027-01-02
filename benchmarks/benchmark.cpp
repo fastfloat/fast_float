@@ -19,11 +19,13 @@
 #include <sstream>
 #include <stdio.h>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <locale.h>
 
 template <typename CharT>
-double findmax_fastfloat64(std::vector<std::basic_string<CharT>> &s) {
+double
+findmax_fastfloat64(std::vector<std::basic_string_view<CharT>> const &s) {
   double answer = 0;
   double x = 0;
   for (auto &st : s) {
@@ -37,7 +39,8 @@ double findmax_fastfloat64(std::vector<std::basic_string<CharT>> &s) {
 }
 
 template <typename CharT>
-double findmax_fastfloat32(std::vector<std::basic_string<CharT>> &s) {
+double
+findmax_fastfloat32(std::vector<std::basic_string_view<CharT>> const &s) {
   float answer = 0;
   float x = 0;
   for (auto &st : s) {
@@ -55,7 +58,8 @@ double findmax_fastfloat32(std::vector<std::basic_string<CharT>> &s) {
 // instantiations of the parser, and GCC would stop inlining it into the loops
 // above.
 template <fast_float::performance_hints Hints, typename T, typename CharT>
-double findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s);
+double
+findmax_fastfloat_hints(std::vector<std::basic_string_view<CharT>> const &s);
 
 constexpr fast_float::performance_hints unpredictable_sign =
     fast_float::performance_hints::unpredictable_sign;
@@ -67,8 +71,8 @@ counters::event_collector collector{};
 #ifdef USING_COUNTERS
 template <class T, class CharT>
 std::vector<counters::event_count>
-time_it_ns(std::vector<std::basic_string<CharT>> &lines, T const &function,
-           size_t repeat) {
+time_it_ns(std::vector<std::basic_string_view<CharT>> const &lines,
+           T const &function, size_t repeat) {
   std::vector<counters::event_count> aggregate;
   bool printed_bug = false;
   for (size_t i = 0; i < repeat; i++) {
@@ -146,8 +150,8 @@ void pretty_print(double volume, size_t number_of_floats, std::string name,
 #else
 template <class T, class CharT>
 std::pair<double, double>
-time_it_ns(std::vector<std::basic_string<CharT>> &lines, T const &function,
-           size_t repeat) {
+time_it_ns(std::vector<std::basic_string_view<CharT>> const &lines,
+           T const &function, size_t repeat) {
   std::chrono::high_resolution_clock::time_point t1, t2;
   double average = 0;
   double min_value = DBL_MAX;
@@ -199,7 +203,20 @@ std::vector<std::u16string> widen(const std::vector<std::string> &lines) {
   return u16lines;
 }
 
-void process(std::vector<std::string> &lines, size_t volume) {
+// We time the parsing of views rather than of std::string instances: the cost
+// of std::string::data() and std::string::size() depends on the standard
+// library (e.g., on how it stores short strings), and it is not what we want to
+// measure. The views are valid as long as the strings are neither modified nor
+// destroyed.
+template <typename CharT>
+std::vector<std::basic_string_view<CharT>>
+as_views(std::vector<std::basic_string<CharT>> const &strings) {
+  return std::vector<std::basic_string_view<CharT>>(strings.begin(),
+                                                    strings.end());
+}
+
+void process(std::vector<std::string> const &strings, size_t volume) {
+  std::vector<std::string_view> const lines = as_views(strings);
   size_t repeat = 1000;
   double volumeMB = volume / (1024. * 1024.);
   std::cout << "ASCII volume = " << volumeMB << " MB " << std::endl;
@@ -221,7 +238,8 @@ void process(std::vector<std::string> &lines, size_t volume) {
                           findmax_fastfloat_hints<assume_nearest, float, char>,
                           repeat));
 
-  std::vector<std::u16string> lines16 = widen(lines);
+  std::vector<std::u16string> const strings16 = widen(strings);
+  std::vector<std::u16string_view> const lines16 = as_views(strings16);
   volume = 2 * volume;
   volumeMB = volume / (1024. * 1024.);
   std::cout << "UTF-16 volume = " << volumeMB << " MB " << std::endl;
