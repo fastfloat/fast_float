@@ -1,14 +1,15 @@
 // The parsing loops of benchmark.cpp, with performance hints (see
 // findmax_fastfloat_hints in benchmark.cpp).
 #include <stdexcept>
-#include <string>
+#include <string_view>
 #include <vector>
 
 #include "fast_float/fast_float.h"
 
 // With performance hints.
 template <fast_float::performance_hints Hints, typename T, typename CharT>
-double findmax_fastfloat_hints(std::vector<std::basic_string<CharT>> &s) {
+double
+findmax_fastfloat_hints(std::vector<std::basic_string_view<CharT>> const &s) {
   T answer = 0;
   T x = 0;
   for (auto &st : s) {
@@ -28,14 +29,14 @@ constexpr fast_float::performance_hints assume_nearest =
     fast_float::performance_hints::assume_round_to_nearest;
 
 template double findmax_fastfloat_hints<unpredictable_sign, double, char>(
-    std::vector<std::string> &);
+    std::vector<std::string_view> const &);
 template double findmax_fastfloat_hints<unpredictable_sign, double, char16_t>(
-    std::vector<std::u16string> &);
+    std::vector<std::u16string_view> const &);
 template double findmax_fastfloat_hints<assume_nearest, double, char>(
-    std::vector<std::string> &);
+    std::vector<std::string_view> const &);
 template double findmax_fastfloat_hints<assume_nearest, double, char16_t>(
-    std::vector<std::u16string> &);
+    std::vector<std::u16string_view> const &);
 template double findmax_fastfloat_hints<assume_nearest, float, char>(
-    std::vector<std::string> &);
+    std::vector<std::string_view> const &);
 template double findmax_fastfloat_hints<assume_nearest, float, char16_t>(
-    std::vector<std::u16string> &);
+    std::vector<std::u16string_view> const &);

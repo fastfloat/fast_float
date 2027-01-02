@@ -23,6 +23,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
@@ -32,7 +33,7 @@
 counters::event_collector collector{};
 
 template <typename F>
-void bench(std::string const &name, std::vector<std::string> const &lines,
+void bench(std::string const &name, std::vector<std::string_view> const &lines,
            F const &function, size_t repeat = 200) {
   size_t volume = 0;
   for (auto const &l : lines) {
@@ -65,7 +66,7 @@ void bench(std::string const &name, std::vector<std::string> const &lines,
 }
 
 template <typename T>
-double findmax_fastfloat(std::vector<std::string> const &lines) {
+double findmax_fastfloat(std::vector<std::string_view> const &lines) {
   T answer = 0;
   T x = 0;
   for (auto const &st : lines) {
@@ -81,7 +82,7 @@ double findmax_fastfloat(std::vector<std::string> const &lines) {
 
 #ifdef HAVE_STD_FROM_CHARS_FLOAT
 template <typename T>
-double findmax_from_chars(std::vector<std::string> const &lines) {
+double findmax_from_chars(std::vector<std::string_view> const &lines) {
   T answer = 0;
   T x = 0;
   for (auto const &st : lines) {
@@ -96,12 +97,13 @@ double findmax_from_chars(std::vector<std::string> const &lines) {
 }
 #endif
 
-// strtod and strtof need the "0x" prefix: they get their own strings.
-double findmax_strtod(std::vector<std::string> const &lines) {
+// strtod and strtof need the "0x" prefix: they get their own strings. They also
+// need a null terminator: the views must span whole std::string instances.
+double findmax_strtod(std::vector<std::string_view> const &lines) {
   double answer = 0;
   for (auto const &st : lines) {
     char *end;
-    double x = std::strtod(st.c_str(), &end);
+    double x = std::strtod(st.data(), &end);
     if (end != st.data() + st.size()) {
       throw std::runtime_error("bug in findmax_strtod");
     }
@@ -110,11 +112,11 @@ double findmax_strtod(std::vector<std::string> const &lines) {
   return answer;
 }
 
-double findmax_strtof(std::vector<std::string> const &lines) {
+double findmax_strtof(std::vector<std::string_view> const &lines) {
   float answer = 0;
   for (auto const &st : lines) {
     char *end;
-    float x = std::strtof(st.c_str(), &end);
+    float x = std::strtof(st.data(), &end);
     if (end != st.data() + st.size()) {
       throw std::runtime_error("bug in findmax_strtof");
     }
@@ -133,7 +135,7 @@ std::string to_hex(double x) {
 }
 
 void process(std::vector<double> const &values) {
-  std::vector<std::string> hex, prefixed;
+  std::vector<std::string> hex_strings, prefixed_strings;
   size_t volume = 0;
   for (double v : values) {
     if (!std::isfinite(v)) {
@@ -141,13 +143,19 @@ void process(std::vector<double> const &values) {
     }
     std::string s = to_hex(v);
     volume += s.size();
-    hex.push_back(s);
+    hex_strings.push_back(s);
     std::string p = s;
     p.insert(p[0] == '-' ? 1 : 0, "0x");
-    prefixed.push_back(p);
+    prefixed_strings.push_back(p);
   }
+  // We time the parsing of views: the cost of accessing an std::string depends
+  // on the standard library, and it is not what we want to measure.
+  std::vector<std::string_view> const hex(hex_strings.begin(),
+                                          hex_strings.end());
+  std::vector<std::string_view> const prefixed(prefixed_strings.begin(),
+                                               prefixed_strings.end());
   std::printf("# %zu numbers, %.1f bytes/number, e.g., %s\n", hex.size(),
-              double(volume) / double(hex.size()), hex[hex.size() / 2].c_str());
+              double(volume) / double(hex.size()), hex[hex.size() / 2].data());
   bench("fastfloat (64)", hex, findmax_fastfloat<double>);
 #ifdef HAVE_STD_FROM_CHARS_FLOAT
   bench("std::from_chars (64)", hex, findmax_from_chars<double>);
